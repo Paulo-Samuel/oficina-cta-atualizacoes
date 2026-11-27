@@ -1,0 +1,523 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; connect-src https://ysoiqefnkjtessyhwzug.supabase.co; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<meta name="theme-color" content="#0c1018">
+<title>Go Tech · Oficina no celular</title>
+<!--
+  Oficina no celular (Go Tech, 25/11/2026; docs/celular-dono-mecanico.md). Item 7 da analise dos concorrentes:
+  o dono e o mecanico usam pelo navegador do celular, sem instalar nada.
+  - DONO (papel admin): faturado no dia e no mes (notas autorizadas), OS finalizadas, OS em andamento por etapa (o
+    patio), notas que ainda nao sairam (na fila, sem resposta, rejeitada, falta emitir) e contas a receber vencidas.
+    SO LEITURA: nenhum botao de emitir, cancelar, receber ou mexer em nota. Emissao continua so pelo Faturar do
+    programa. Na aba "Mecanicos" liga o login de cada mecanico ao nome dele no programa.
+  - MECANICO (login ligado pelo dono): as OS em andamento dele, sem valores, sem cliente e sem documento. Muda a
+    etapa (a mesma fila do patio: o PC dono da OS grava quando conectar), marca item feito e deixa observacao.
+  - Le e grava so pelas funcoes de supabase/celular_dono_mecanico.sql (e patio_web_painel para o patio do dono).
+    Sem fotos: foto de OS nao sobe para a nuvem.
+  - Entra com o login da equipe (ou o e-mail da conta) e a senha, no Auth do Supabase. Na pagina vai so a chave
+    PUBLICA; https://ysoiqefnkjtessyhwzug.supabase.co e sb_publishable_01273TSKNqVnSbDioqcJZA_yxmcH8lR sao trocados na publicacao (scripts/publicar_celular_web.py).
+-->
+<style>
+  /* paleta "bancada" (a mesma do patio e do painel do programa): papel e tinta, ambar so no botao principal */
+  :root { --bg: #f3f0e8; --card: #fff; --card-2: #f8f6f0; --texto: #161c28; --apagado: #4d5566; --borda: #dcd7ca; --borda-forte: #bdb7a8;
+    --cor: #161c28; --ambar: #ffb21e; --tinta: #0e1420; --ok: #23744c; --ok-dim: #e9f5ed; --alerta: #946119; --alerta-dim: #fff4dd;
+    --ruim: #bd423d; --ruim-dim: #fff0ee; --topo: #0c1018; --topo-linha: #2a3242; --topo-fraco: #b4bccb;
+    --placa-fundo: #fff; --placa-borda: #1d2533; --placa-faixa: #2457e6;
+    --titulo: "Barlow Condensed", "Bahnschrift Condensed", "Avenir Next Condensed", "Roboto Condensed", "sans-serif-condensed", "Arial Narrow", "Segoe UI", system-ui, sans-serif;
+    --letra: "Barlow", "Segoe UI", system-ui, -apple-system, Roboto, sans-serif; color-scheme: light; }
+  :root[data-tema="escuro"] { --bg: #0c1018; --card: #161c28; --card-2: #1c2331; --texto: #eef1f7; --apagado: #b4bccb; --borda: #2a3242; --borda-forte: #3d4759;
+    --cor: #ffb21e; --ok: #98d7ad; --ok-dim: #243e2e; --alerta: #e9c37b; --alerta-dim: #3b3321; --ruim: #f29c92; --ruim-dim: #412b29;
+    --topo: #080b11; --placa-fundo: #f3f5f9; --placa-borda: #000; color-scheme: dark; }
+  @media (prefers-color-scheme: dark) { :root[data-tema="auto"] { --bg: #0c1018; --card: #161c28; --card-2: #1c2331; --texto: #eef1f7; --apagado: #b4bccb;
+    --borda: #2a3242; --borda-forte: #3d4759; --cor: #ffb21e; --ok: #98d7ad; --ok-dim: #243e2e; --alerta: #e9c37b; --alerta-dim: #3b3321;
+    --ruim: #f29c92; --ruim-dim: #412b29; --topo: #080b11; --placa-fundo: #f3f5f9; --placa-borda: #000; color-scheme: dark; } }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  html { -webkit-text-size-adjust: 100%; }
+  body { margin: 0; background: var(--bg); color: var(--texto); font: 16px/1.4 var(--letra); overflow-x: hidden; }
+  button, input, select, textarea { font: inherit; color: inherit; }
+  header { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; gap: 8px; padding: 10px 16px; padding-top: max(10px, env(safe-area-inset-top));
+    background: var(--topo); color: #fff; border-bottom: 1px solid var(--topo-linha); }
+  header h1 { margin: 0; font: 700 22px/1 var(--titulo); letter-spacing: .02em; text-transform: uppercase; }
+  header .oficina { flex: 1; min-width: 0; color: var(--topo-fraco); font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .icone { border: 1px solid #ffffff40; background: transparent; color: #fff; border-radius: 4px; padding: 6px 10px; font-size: 13px; cursor: pointer; white-space: nowrap; }
+  nav { position: sticky; top: 46px; z-index: 4; display: flex; gap: 4px; padding: 6px 16px; background: var(--card-2); border-bottom: 1px solid var(--borda); overflow-x: auto; }
+  nav button { flex: 1 0 auto; min-height: 40px; padding: 6px 12px; border: 1px solid var(--borda); border-radius: 4px; background: var(--card); cursor: pointer; font-weight: 600; }
+  nav button[aria-current="page"] { background: var(--texto); color: var(--bg); border-color: var(--texto); }
+  main { padding: 12px 16px 40px; max-width: 720px; margin: 0 auto; }
+  h2 { margin: 18px 0 8px; font: 700 19px/1.2 var(--titulo); text-transform: uppercase; letter-spacing: .02em; }
+  h2:first-child { margin-top: 4px; }
+  .apagado { color: var(--apagado); font-size: 14px; }
+  .aviso { margin: 8px 0; padding: 8px 12px; border-left: 4px solid var(--alerta); border-radius: 3px; background: var(--alerta-dim); color: var(--alerta); font-size: 14px; }
+  .aviso.ruim { border-left-color: var(--ruim); background: var(--ruim-dim); color: var(--ruim); }
+  .aviso.ok { border-left-color: var(--ok); background: var(--ok-dim); color: var(--ok); }
+  .grade { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .numero { padding: 10px 12px; background: var(--card); border: 1px solid var(--borda); border-radius: 4px; min-width: 0; }
+  .numero .rot { font-size: 13px; color: var(--apagado); }
+  .numero .val { font: 700 24px/1.15 var(--titulo); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+  .numero .det { font-size: 12px; color: var(--apagado); }
+  .numero.ruim .val { color: var(--ruim); }
+  .numero.alerta .val { color: var(--alerta); }
+  .lista { display: grid; gap: 8px; }
+  .linha { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; padding: 10px 12px; background: var(--card); border: 1px solid var(--borda); border-radius: 4px; min-width: 0; }
+  .linha > div { min-width: 0; overflow-wrap: anywhere; }
+  .linha .valor { flex: 0 0 auto; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .selo { display: inline-block; padding: 1px 7px; border-radius: 3px; font-size: 12px; font-weight: 700; background: var(--alerta-dim); color: var(--alerta); }
+  .selo.ruim { background: var(--ruim-dim); color: var(--ruim); }
+  .selo.ok { background: var(--ok-dim); color: var(--ok); }
+  .placa { display: inline-block; padding: 0 .3em .05em; border: 2px solid var(--placa-borda); border-top-width: 6px; border-top-color: var(--placa-faixa); border-radius: 4px;
+    background: var(--placa-fundo); color: #111; font: 800 18px/1.1 ui-monospace, "Cascadia Mono", Consolas, monospace; letter-spacing: .06em; }
+  details.etapa { background: var(--card); border: 1px solid var(--borda); border-radius: 4px; }
+  details.etapa summary { display: flex; justify-content: space-between; padding: 10px 12px; cursor: pointer; font-weight: 650; }
+  details.etapa .lista { padding: 0 8px 8px; }
+  .os { padding: 12px; background: var(--card); border: 1px solid var(--borda); border-left: 4px solid var(--ambar); border-radius: 4px; display: grid; gap: 10px; min-width: 0; }
+  .os-topo { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+  .os-topo .modelo { font-weight: 650; min-width: 0; overflow-wrap: anywhere; }
+  .campo { display: grid; gap: 4px; }
+  .campo label { font-size: 13px; color: var(--apagado); }
+  select, textarea, input[type=text], input[type=password] { width: 100%; min-height: 44px; padding: 8px 10px; border: 1px solid var(--borda-forte); border-radius: 4px; background: var(--card); }
+  textarea { min-height: 70px; resize: vertical; }
+  .itens { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
+  .itens label { display: flex; align-items: flex-start; gap: 10px; min-height: 44px; padding: 8px 10px; border: 1px solid var(--borda); border-radius: 4px; background: var(--card-2); cursor: pointer; }
+  .itens input { width: 22px; height: 22px; flex: 0 0 auto; margin: 0; }
+  .itens .recusado { opacity: .6; text-decoration: line-through; cursor: default; }
+  .itens .tipo { font-size: 12px; color: var(--apagado); }
+  .texto-os { white-space: pre-wrap; font-size: 14px; padding: 8px 10px; border-radius: 4px; background: var(--card-2); border: 1px solid var(--borda); overflow-wrap: anywhere; }
+  .botao { min-height: 44px; padding: 8px 16px; border: 1px solid var(--texto); border-radius: 4px; background: var(--texto); color: var(--bg); font-weight: 700; cursor: pointer; }
+  .botao.principal { background: var(--ambar); border-color: var(--ambar); color: #111; }
+  .botao.leve { background: transparent; color: var(--texto); border-color: var(--borda-forte); }
+  .botao:disabled { opacity: .5; cursor: default; }
+  .obs { font-size: 14px; padding: 6px 10px; border-left: 3px solid var(--borda-forte); }
+  .estado { font-size: 13px; color: var(--apagado); min-height: 1.2em; }
+  .estado.ruim { color: var(--ruim); }
+  .estado.ok { color: var(--ok); }
+  #tela-entrada { max-width: 420px; margin: 24px auto; padding: 0 16px; }
+  #tela-entrada form { display: grid; gap: 12px; padding: 16px; background: var(--card); border: 1px solid var(--borda); border-radius: 6px; }
+  .marca { display: flex; align-items: center; gap: 8px; font-size: 14px; }
+  .marca input { width: 20px; height: 20px; }
+  .rodape { margin-top: 24px; text-align: center; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Go Tech</h1>
+  <span class="oficina" id="oficina"></span>
+  <button class="icone" id="tema" type="button">Tema</button>
+  <button class="icone" id="sair" type="button" hidden>Sair</button>
+</header>
+<nav id="abas" hidden></nav>
+
+<section id="tela-entrada">
+  <h2>Oficina no celular</h2>
+  <p class="apagado">Entre com o login da equipe (ou o e-mail da conta) e a senha do Go Tech.</p>
+  <form id="form-entrar" autocomplete="on">
+    <div class="campo"><label for="login">Login ou e-mail</label><input type="text" id="login" autocomplete="username" autocapitalize="none" spellcheck="false" required></div>
+    <div class="campo"><label for="senha">Senha</label><input type="password" id="senha" autocomplete="current-password" required></div>
+    <label class="marca"><input type="checkbox" id="lembrar" checked> Lembrar neste celular</label>
+    <button class="botao principal" type="submit" id="entrar">Entrar</button>
+    <div class="estado" id="estado-entrada" role="status"></div>
+  </form>
+</section>
+
+<main id="tela" hidden>
+  <div id="avisos"></div>
+  <section id="v-resumo" hidden></section>
+  <section id="v-patio" hidden></section>
+  <section id="v-mecanicos" hidden></section>
+  <section id="v-minhas" hidden></section>
+  <div class="rodape"><button class="botao leve" id="atualizar" type="button">Atualizar</button> <span class="apagado" id="hora"></span></div>
+</main>
+
+<script>
+(() => {
+  const SUPABASE = 'https://ysoiqefnkjtessyhwzug.supabase.co';
+  const CHAVE = 'sb_publishable_01273TSKNqVnSbDioqcJZA_yxmcH8lR';
+  const DOMINIO_EQUIPE = 'equipe.gotech.invalid';
+  const CICLO_MS = 30000;
+  const $ = s => document.querySelector(s);
+  const CHAVE_SESSAO = 'gotech-celular-sessao';
+
+  // ==== logica (puro: sem DOM; tests/test_celular_web.py roda este trecho no Node) ====
+  const esc = t => String(t ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  // as etapas do Patio do programa (banco.ETAPAS_OS), na ordem
+  const ETAPAS = ['Recepção', 'Diagnóstico', 'Em orçamento', 'Em aprovação', 'Aprovado', 'Aguardando peças', 'Em execução', 'Funilaria', 'Pintura',
+    'Polimento', 'Lavagem', 'Pronto para entrega'];
+  function reais(c) {   // centavos -> "R$ 1.234,56"
+    const n = Number(c);
+    if (c == null || !Number.isFinite(n)) return '—';
+    const v = Math.round(Math.abs(n));
+    const inteiro = String(Math.floor(v / 100)).replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+    return `${n < 0 ? '-' : ''}R$ ${inteiro},${String(v % 100).padStart(2, '0')}`;
+  }
+  function dataBR(iso) {   // '2026-11-25' ou '2026-11-25T10:00:00' -> '25/11/2026'
+    const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(iso || ''));
+    return m ? `${m[3]}/${m[2]}/${m[1]}` : '';
+  }
+  function diasEntre(de, ate) {   // dias de 'YYYY-MM-DD' ate 'YYYY-MM-DD' (sem fuso)
+    const a = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(de || '')), b = /^(\d{4})-(\d{2})-(\d{2})/.exec(String(ate || ''));
+    if (!a || !b) return null;
+    return Math.round((Date.UTC(+b[1], b[2] - 1, +b[3]) - Date.UTC(+a[1], a[2] - 1, +a[3])) / 86400000);
+  }
+  const SITUACAO_NOTA = { rejeitada: ['Rejeitada', 'ruim'], sem_resposta: ['Sem resposta', 'ruim'], processando: ['Processando', ''], falta_emitir: ['Falta emitir', ''] };
+  const MODELO_NOTA = { nfe: 'NF-e', nfse: 'NFS-e' };
+  // o que cada login ve: dono (admin) e/ou mecanico (ligado pelo dono)
+  function abasDe(quem) {
+    const abas = [];
+    if (quem && quem.dono) abas.push(['resumo', 'Resumo'], ['patio', 'Pátio']);
+    if (quem && quem.mecanico) abas.push(['minhas', 'Minhas OS']);
+    if (quem && quem.dono) abas.push(['mecanicos', 'Mecânicos']);
+    return abas;
+  }
+  // os numeros do topo do resumo do dono
+  function cartoesDoDono(d) {
+    const n = (d && d.notas) || {}, os = (d && d.os) || {}, p = (d && d.notas_pendentes) || {}, r = (d && d.receber_vencidas) || {};
+    const hoje = n.hoje || {}, mes = n.mes || {};
+    const pendentes = (p.rejeitada || 0) + (p.sem_resposta || 0) + (p.processando || 0) + (p.falta_emitir || 0);
+    return [
+      { rotulo: 'Faturado hoje', valor: reais(hoje.valor_centavos || 0), detalhe: `${hoje.quantidade || 0} nota(s)${hoje.canceladas ? ` · ${hoje.canceladas} cancelada(s)` : ''}` },
+      { rotulo: 'Faturado no mês', valor: reais(mes.valor_centavos || 0), detalhe: `${mes.nfe || 0} NF-e · ${mes.nfse || 0} NFS-e` },
+      { rotulo: 'OS finalizadas hoje', valor: String(os.finalizadas_hoje || 0), detalhe: reais(os.finalizadas_hoje_centavos || 0) },
+      { rotulo: 'OS em andamento', valor: String(os.em_andamento || 0), detalhe: `${os.finalizadas_mes || 0} finalizada(s) no mês` },
+      { rotulo: 'Notas que não saíram', valor: String(pendentes), tom: (p.rejeitada || p.sem_resposta) ? 'ruim' : pendentes ? 'alerta' : '',
+        detalhe: [p.rejeitada && `${p.rejeitada} rejeitada(s)`, p.sem_resposta && `${p.sem_resposta} sem resposta`, p.processando && `${p.processando} na fila`,
+          p.falta_emitir && `${p.falta_emitir} falta emitir`].filter(Boolean).join(' · ') || 'nenhuma' },
+      { rotulo: 'A receber vencido', valor: reais(r.total_centavos || 0), tom: r.quantidade ? 'ruim' : '',
+        detalhe: `${r.quantidade || 0} conta(s)${r.fonte === 'os' ? ' · aproximado (pelas OS)' : ''}` },
+    ];
+  }
+  // o patio do dono: OS em andamento agrupadas por etapa, na ordem do programa
+  function patioPorEtapa(d) {
+    const os = Array.isArray(d && d.os) ? d.os.filter(o => o && ['aberta', 'em_execucao'].includes(o.status)) : [];
+    const grupos = new Map(ETAPAS.map(e => [e, []]));
+    for (const o of os) grupos.get(ETAPAS.includes(o.etapa) ? o.etapa : ETAPAS[0]).push(o);
+    const rotulos = (d && d.rotulos && typeof d.rotulos === 'object') ? d.rotulos : {};
+    return ETAPAS.filter(e => grupos.get(e).length).map(e => ({ etapa: e, rotulo: String(rotulos[e] || e).slice(0, 40), os: grupos.get(e) }));
+  }
+  // as etapas que o mecanico pode escolher: as do quadro da oficina (ou todas), sempre com a atual
+  function etapasDaOs(o, etapasOficina) {
+    const base = Array.isArray(etapasOficina) && etapasOficina.length ? ETAPAS.filter(e => etapasOficina.includes(e)) : ETAPAS.slice();
+    if (o && ETAPAS.includes(o.etapa) && !base.includes(o.etapa)) base.push(o.etapa);
+    return ETAPAS.filter(e => base.includes(e));
+  }
+  function tempoDesde(iso, agoraMs) {   // 'ha 2 h' (hora do PC sem fuso = hora local do celular, como no patio)
+    if (!iso) return '';
+    let s = String(iso).trim().replace(' ', 'T');
+    if (/^\d{4}-\d{2}-\d{2}$/.test(s)) s += 'T00:00:00';
+    const t = new Date(s).getTime();
+    if (Number.isNaN(t)) return '';
+    const m = Math.max(0, Math.floor((agoraMs - t) / 60000));
+    return m < 1 ? 'agora' : m < 60 ? `há ${m} min` : m < 1440 ? `há ${Math.floor(m / 60)} h` : `há ${Math.floor(m / 1440)} ${Math.floor(m / 1440) === 1 ? 'dia' : 'dias'}`;
+  }
+  // mensagens do servidor em portugues de gente
+  function traduzir(d, status) {
+    const t = JSON.stringify(d || {}).toLowerCase();
+    if (t.includes('invalid login') || t.includes('invalid_grant') || t.includes('invalid_credentials')) return 'Login ou senha não conferem.';
+    if (t.includes('email not confirmed')) return 'O e-mail desta conta ainda não foi confirmado.';
+    if (t.includes('pgrst202') || t.includes('could not find the function')) return 'A página do celular ainda não foi ativada no servidor (supabase/celular_dono_mecanico.sql). Avise o escritório.';
+    if (t.includes('nao esta ligado a um mecanico')) return 'Este login ainda não foi ligado a um mecânico. Peça ao dono da oficina (aba Mecânicos).';
+    if (t.includes('nao e sua')) return 'Essa OS não está no seu nome.';
+    if (t.includes('nao esta mais em andamento') || t.includes('nao esta mais no patio')) return 'Essa OS não está mais em andamento (a tela vai atualizar).';
+    if (t.includes('muitas mudancas')) return 'Muitas mudanças em pouco tempo: espere um minuto.';
+    if (t.includes('sem edicao pela nuvem')) return 'O PC desta OS está numa versão do programa sem esta função: atualize o programa nele.';
+    if (t.includes('nao esta no quadro')) return 'Essa etapa não está no quadro do pátio desta oficina.';
+    if (t.includes('observacao vazia')) return 'Escreva a observação (até 500 letras).';
+    if (t.includes('ja esta ligado a outro login')) return 'Esse mecânico já está ligado a outro login.';
+    if (t.includes('so login da equipe')) return 'Só login da equipe (operador) pode ficar só no celular.';
+    if (t.includes('so o administrador')) return 'Só o dono (administrador) vê esta parte.';
+    if (t.includes('42501') || t.includes('licenca') || t.includes('licença')) return 'Este login não tem licença válida do Go Tech nesta oficina (ou foi desativado na equipe).';
+    if (status === 429) return 'Muitas tentativas: espere um minuto.';
+    return (d && (d.message || d.msg || d.error_description || d.error)) || `Erro ${status}`;
+  }
+  function emailDe(texto) {
+    const t = String(texto || '').trim().toLowerCase();
+    if (t.includes('@')) return t;
+    const n = t.normalize('NFKD').replace(/[̀-ͯ]/g, '').replace(/\s+/g, '.');
+    return /^[a-z0-9][a-z0-9._-]{2,29}$/.test(n) ? `${n}@${DOMINIO_EQUIPE}` : null;
+  }
+  // ==== fim da logica ====
+
+  // ---------- armazenamento (so a sessao e o tema; dados da oficina nunca ficam no celular) ----------
+  const guardar = (v, lembrar) => {
+    try {
+      localStorage.removeItem(CHAVE_SESSAO); sessionStorage.removeItem(CHAVE_SESSAO);
+      if (v) (lembrar ? localStorage : sessionStorage).setItem(CHAVE_SESSAO, JSON.stringify(v));
+    } catch (e) { /* modo privado: fica so na memoria */ }
+  };
+  const lerSessao = () => { try { return JSON.parse(localStorage.getItem(CHAVE_SESSAO) || sessionStorage.getItem(CHAVE_SESSAO) || 'null'); } catch (e) { return null; } };
+  const pref = (k, p) => { try { return localStorage.getItem(k) ?? p; } catch (e) { return p; } };
+  const gravarPref = (k, v) => { try { localStorage.setItem(k, v); } catch (e) { /* sem armazenamento */ } };
+  let sessao = lerSessao();
+  const st = { quem: null, aba: pref('gotech-celular-aba', ''), timer: 0, ocupado: false, rascunhos: {}, estados: {} };
+
+  // ---------- tema ----------
+  const TEMAS = ['auto', 'claro', 'escuro'];
+  let tema = pref('gotech-celular-tema', 'auto');
+  function aplicarTema() { document.documentElement.dataset.tema = tema; $('#tema').textContent = tema === 'auto' ? 'Tema' : tema === 'claro' ? 'Claro' : 'Escuro'; }
+  $('#tema').addEventListener('click', () => { tema = TEMAS[(TEMAS.indexOf(tema) + 1) % TEMAS.length]; gravarPref('gotech-celular-tema', tema); aplicarTema(); });
+  aplicarTema();
+
+  // ---------- Supabase (REST puro) ----------
+  const configurada = () => /^https:\/\//.test(SUPABASE) && CHAVE && !CHAVE.startsWith('__');
+  async function chamar(metodo, caminho, corpo, tok) {
+    const cab = { apikey: CHAVE, 'Content-Type': 'application/json' };
+    if (tok) cab.Authorization = 'Bearer ' + tok;
+    let r;
+    try { r = await fetch(SUPABASE + caminho, { method: metodo, headers: cab, body: corpo === undefined ? undefined : JSON.stringify(corpo), cache: 'no-store' }); }
+    catch (e) { const erro = new Error('Sem conexão com a internet agora.'); erro.rede = true; throw erro; }
+    const texto = await r.text();
+    let d = null;
+    try { d = texto ? JSON.parse(texto) : null; } catch (e) { d = { message: texto }; }
+    if (!r.ok) { const erro = new Error(traduzir(d, r.status)); erro.status = r.status; erro.dados = d; throw erro; }
+    return d;
+  }
+  function novaSessao(d, lembrar) {
+    sessao = { access_token: d.access_token, refresh_token: d.refresh_token, expira: Math.floor(Date.now() / 1000) + (d.expires_in || 3600), lembrar };
+    guardar(sessao, lembrar);
+  }
+  async function token(forcar) {
+    if (!sessao) throw Object.assign(new Error('Entre de novo.'), { sair: true });
+    if (!forcar && sessao.expira - 90 > Date.now() / 1000) return sessao.access_token;
+    try { novaSessao(await chamar('POST', '/auth/v1/token?grant_type=refresh_token', { refresh_token: sessao.refresh_token }), sessao.lembrar); return sessao.access_token; }
+    catch (e) {
+      if (e.status === 400 || e.status === 401 || e.status === 403) { sair(); throw Object.assign(new Error('A sessão venceu: entre de novo.'), { sair: true }); }
+      throw e;
+    }
+  }
+  // so estas funcoes (supabase/celular_dono_mecanico.sql e o painel do patio); nenhuma emite, cancela ou recebe
+  const RPCS = ['celular_quem_sou', 'celular_dono_resumo', 'celular_mecanicos_listar', 'celular_mecanico_vincular', 'celular_mecanico_painel',
+    'celular_mecanico_etapa', 'celular_mecanico_registrar', 'patio_web_painel'];
+  async function rpc(nome, corpo) {
+    if (!RPCS.includes(nome)) throw new Error('função não permitida');
+    const caminho = '/rest/v1/rpc/' + nome;
+    try { return await chamar('POST', caminho, corpo || {}, await token()); }
+    catch (e) { if (e.status === 401) return chamar('POST', caminho, corpo || {}, await token(true)); throw e; }
+  }
+
+  // ---------- entrar e sair ----------
+  function mostrar(logado) {
+    $('#tela-entrada').hidden = logado; $('#tela').hidden = !logado; $('#sair').hidden = !logado; $('#abas').hidden = !logado;
+    if (!logado) { $('#oficina').textContent = ''; setTimeout(() => $('#login').focus(), 0); }
+  }
+  function sair() {
+    sessao = null; guardar(null); clearTimeout(st.timer); st.quem = null; st.rascunhos = {}; st.estados = {};
+    for (const id of ['#v-resumo', '#v-patio', '#v-mecanicos', '#v-minhas', '#avisos']) $(id).innerHTML = '';
+    mostrar(false);
+  }
+  $('#sair').addEventListener('click', () => {
+    const t = sessao && sessao.access_token;
+    if (t && configurada()) chamar('POST', '/auth/v1/logout', {}, t).catch(() => {});
+    sair();
+  });
+  $('#form-entrar').addEventListener('submit', async ev => {
+    ev.preventDefault();
+    const estado = $('#estado-entrada');
+    if (!configurada()) { estado.textContent = 'Página sem configuração do servidor (publicar pelo scripts/publicar_celular_web.py).'; estado.className = 'estado ruim'; return; }
+    const email = emailDe($('#login').value);
+    if (!email) { estado.textContent = 'Login inválido.'; estado.className = 'estado ruim'; return; }
+    $('#entrar').disabled = true; estado.textContent = 'Entrando…'; estado.className = 'estado';
+    try {
+      const d = await chamar('POST', '/auth/v1/token?grant_type=password', { email, password: $('#senha').value });
+      novaSessao(d, $('#lembrar').checked);
+      $('#senha').value = '';
+      estado.textContent = '';
+      await iniciar();
+    } catch (e) { estado.textContent = e.message; estado.className = 'estado ruim'; }
+    finally { $('#entrar').disabled = false; }
+  });
+
+  // ---------- abas ----------
+  function pintarAbas() {
+    const abas = abasDe(st.quem);
+    if (!abas.some(a => a[0] === st.aba)) st.aba = abas.length ? abas[0][0] : '';
+    $('#abas').innerHTML = abas.map(([id, rot]) => `<button type="button" data-aba="${id}"${id === st.aba ? ' aria-current="page"' : ''}>${esc(rot)}</button>`).join('');
+    $('#abas').hidden = abas.length < 2;
+    for (const id of ['resumo', 'patio', 'mecanicos', 'minhas']) $('#v-' + id).hidden = id !== st.aba;
+  }
+  $('#abas').addEventListener('click', ev => {
+    const b = ev.target.closest('button[data-aba]');
+    if (!b) return;
+    st.aba = b.dataset.aba; gravarPref('gotech-celular-aba', st.aba); pintarAbas(); atualizar();
+  });
+
+  function aviso(texto, tom) { $('#avisos').innerHTML = texto ? `<div class="aviso ${tom || ''}" role="status">${esc(texto)}</div>` : ''; }
+
+  async function iniciar() {
+    mostrar(true);
+    try {
+      st.quem = await rpc('celular_quem_sou');
+    } catch (e) {
+      if (e.sair) return;
+      aviso(e.message, 'ruim'); st.quem = null; pintarAbas(); return;
+    }
+    $('#oficina').textContent = st.quem.oficina || '';
+    pintarAbas();
+    if (!abasDe(st.quem).length) {
+      aviso('Este login ainda não tem tela no celular: o dono da oficina liga o seu login ao seu nome de mecânico (aba Mecânicos).');
+      return;
+    }
+    await atualizar();
+  }
+
+  async function atualizar() {
+    clearTimeout(st.timer);
+    if (!sessao || !st.quem || st.ocupado) return;
+    st.ocupado = true;
+    try {
+      if (st.aba === 'resumo') desenharResumo(await rpc('celular_dono_resumo'));
+      else if (st.aba === 'patio') desenharPatio(await rpc('patio_web_painel', { p_seq: 0 }));
+      else if (st.aba === 'mecanicos') desenharMecanicos(await rpc('celular_mecanicos_listar'));
+      else if (st.aba === 'minhas') desenharMinhas(await rpc('celular_mecanico_painel'));
+      aviso('');
+      $('#hora').textContent = 'Atualizado às ' + new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+    } catch (e) {
+      if (!e.sair) aviso(e.message, e.rede ? '' : 'ruim');
+    } finally {
+      st.ocupado = false;
+      if (sessao && st.aba !== 'mecanicos') st.timer = setTimeout(() => { if (!document.hidden) atualizar(); else agendar(); }, CICLO_MS);
+    }
+  }
+  function agendar() { clearTimeout(st.timer); st.timer = setTimeout(() => (document.hidden ? agendar() : atualizar()), CICLO_MS); }
+  $('#atualizar').addEventListener('click', () => atualizar());
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && sessao && st.quem) atualizar(); });
+
+  // ---------- DONO: resumo (so leitura) ----------
+  function desenharResumo(d) {
+    const cartoes = cartoesDoDono(d).map(c => `<div class="numero ${c.tom || ''}"><div class="rot">${esc(c.rotulo)}</div><div class="val">${esc(c.valor)}</div><div class="det">${esc(c.detalhe)}</div></div>`).join('');
+    const p = (d && d.notas_pendentes) || {};
+    const pend = (p.itens || []).map(n => {
+      const [rot, tom] = SITUACAO_NOTA[n.situacao] || [n.situacao, ''];
+      return `<div class="linha"><div><span class="placa">${esc(n.placa || '—')}</span> OS ${esc(n.numero ?? '?')} · ${esc(MODELO_NOTA[n.nota] || n.nota)}<div class="apagado">${esc(n.modelo || '')}</div></div><span class="selo ${tom}">${esc(rot)}</span></div>`;
+    }).join('');
+    const r = (d && d.receber_vencidas) || {};
+    const receber = (r.itens || []).map(c => {
+      const dias = diasEntre(c.vencimento, d.hoje);
+      return `<div class="linha"><div>${esc(c.cliente || c.descricao || 'Conta')}${c.parcela ? ` <span class="apagado">(${esc(c.parcela)})</span>` : ''}<div class="apagado">${esc(c.cliente ? c.descricao || '' : '')} venceu ${esc(dataBR(c.vencimento))}${dias != null ? ` · ${dias} dia(s)` : ''}</div></div><span class="valor">${esc(reais(c.saldo_centavos))}</span></div>`;
+    }).join('');
+    const notas = ((d && d.notas && d.notas.ultimas) || []).map(n => `<div class="linha"><div>${esc(MODELO_NOTA[n.modelo] || n.modelo)} ${esc(n.numero)} · ${esc(n.cliente || '')}<div class="apagado">${esc(dataBR(n.emissao))}${n.placa ? ' · ' + esc(n.placa) : ''}${n.os_numero ? ' · OS ' + esc(n.os_numero) : ''}</div></div><span class="valor">${n.situacao === 'cancelada' ? '<span class="selo ruim">Cancelada</span>' : esc(reais(n.valor_centavos))}</span></div>`).join('');
+    const mec = ((d && d.mecanicos) || []).map(m => `<div class="linha"><div><b>${esc(m.nome)}</b> · OS ${esc(m.numero ?? '?')} <span class="apagado">${esc(m.placa || '')}</span><div class="apagado">${m.tipo === 'observacao' ? esc(m.texto) : (m.tipo === 'item_feito' ? 'Feito: ' : 'Desmarcou: ') + esc(m.item || '')}</div></div><span class="apagado">${esc(tempoDesde(m.quando, Date.now()))}</span></div>`).join('');
+    const semEmissor = d && d.notas && d.notas.emissor === false;
+    $('#v-resumo').innerHTML = `<h2>Hoje · ${esc(dataBR(d && d.hoje))}</h2>
+      ${semEmissor ? '<div class="aviso">Nenhum PC emissor publicou notas na nuvem ainda: o faturado aparece quando o PC que emite estiver com o programa novo e ligado.</div>' : ''}
+      <div class="grade">${cartoes}</div>
+      <h2>Notas que não saíram</h2>${pend ? `<div class="lista">${pend}</div>` : '<p class="apagado">Nenhuma nota parada. Emissão só pelo Faturar do programa.</p>'}
+      <h2>A receber vencido</h2>${r.fonte === 'os' ? '<p class="apagado">Aproximado: pelas OS dos últimos 60 dias (o financeiro completo aparece com a sincronização do financeiro ligada).</p>' : ''}
+      ${receber ? `<div class="lista">${receber}</div>` : '<p class="apagado">Nada vencido.</p>'}
+      <h2>Últimas notas</h2>${notas ? `<div class="lista">${notas}</div>` : '<p class="apagado">Nenhuma nota na nuvem.</p>'}
+      <h2>Dos mecânicos</h2>${mec ? `<div class="lista">${mec}</div>` : '<p class="apagado">Nada marcado pelo celular ainda.</p>'}`;
+  }
+
+  // ---------- DONO: patio (so leitura; mudar etapa fica no painel do patio e no programa) ----------
+  function desenharPatio(d) {
+    const grupos = patioPorEtapa(d), agora = Date.now();
+    const total = grupos.reduce((s, g) => s + g.os.length, 0);
+    $('#v-patio').innerHTML = `<h2>No pátio · ${total}</h2>` + (grupos.length ? grupos.map(g => `<details class="etapa" open><summary><span>${esc(g.rotulo)}</span><span>${g.os.length}</span></summary><div class="lista">${g.os.map(o => `<div class="linha"><div><span class="placa">${esc(o.placa || '—')}</span> ${esc(o.modelo || '')}<div class="apagado">OS ${esc(o.numero ?? '?')}${o.mecanico ? ' · ' + esc(o.mecanico) : ''}${o.cliente ? ' · ' + esc(o.cliente) : ''}</div></div><span class="apagado">${esc(tempoDesde(o.data_entrada || o.aberta_em, agora))}</span></div>`).join('')}</div></details>`).join('<div style="height:8px"></div>')
+      : '<p class="apagado">Nenhum carro em andamento.</p>');
+  }
+
+  // ---------- DONO: ligar login a mecanico ----------
+  function desenharMecanicos(d) {
+    const nomes = Array.isArray(d && d.nomes) ? d.nomes : [];
+    const logins = (Array.isArray(d && d.logins) ? d.logins : []).filter(l => !l.eu);
+    const lista = logins.map(l => {
+      const m = l.mecanico || {};
+      const ativo = m.ativo === true;
+      const opcoes = ['<option value="">— não é mecânico —</option>'].concat(
+        Array.from(new Set(nomes.concat(m.nome ? [m.nome] : []))).map(n => `<option${ativo && m.nome && n.toLowerCase() === String(m.nome).toLowerCase() ? ' selected' : ''}>${esc(n)}</option>`)).join('');
+      const podeSo = !l.titular && l.papel === 'operador';
+      return `<div class="os" data-user="${esc(l.user_id)}"><div class="os-topo"><b>${esc(l.nome)}</b><span class="apagado">${esc(l.login || '')}${l.titular ? ' · titular' : ''}${l.desativado ? ' · desativado' : ''}</span>${ativo ? '<span class="selo ok">Mecânico</span>' : ''}</div>
+        <div class="campo"><label>Nome de mecânico no programa</label><select data-campo="nome">${opcoes}</select></div>
+        ${podeSo ? `<label class="marca"><input type="checkbox" data-campo="so"${m.so_celular ? ' checked' : ''}> Só pátio e celular (sem acesso às notas, ao financeiro e aos cadastros)</label>` : ''}
+        <div><button class="botao" type="button" data-acao="vincular">Salvar</button> <span class="estado" data-estado></span></div></div>`;
+    }).join('');
+    $('#v-mecanicos').innerHTML = `<h2>Mecânicos no celular</h2><p class="apagado">Ligue o login de cada mecânico ao nome dele como está no programa. Ele passa a ver só as OS em andamento com esse nome, sem valores e sem dados do cliente.${nomes.length ? '' : ' Nenhum nome de mecânico apareceu nas OS ainda.'}</p>`
+      + (lista ? `<div class="lista">${lista}</div>` : '<p class="apagado">A oficina ainda não tem logins da equipe (crie no programa: Equipe).</p>');
+  }
+  $('#v-mecanicos').addEventListener('click', async ev => {
+    const b = ev.target.closest('button[data-acao="vincular"]');
+    if (!b) return;
+    const caixa = b.closest('[data-user]'), estado = caixa.querySelector('[data-estado]');
+    const nome = caixa.querySelector('[data-campo="nome"]').value, so = caixa.querySelector('[data-campo="so"]');
+    const soCelular = !!(so && so.checked && nome);
+    if (soCelular && !window.confirm('Este login fica só com o pátio e o celular: deixa de ver notas, financeiro e cadastros na nuvem. Confirmar?')) return;
+    b.disabled = true; estado.textContent = 'Salvando…'; estado.className = 'estado';
+    try {
+      await rpc('celular_mecanico_vincular', { p_user: caixa.dataset.user, p_nome: nome || null, p_ativo: !!nome, p_so_celular: soCelular });
+      estado.textContent = nome ? 'Ligado.' : 'Desligado.'; estado.className = 'estado ok';
+    } catch (e) { estado.textContent = e.message; estado.className = 'estado ruim'; }
+    finally { b.disabled = false; }
+  });
+
+  // ---------- MECANICO: as OS dele ----------
+  function guardarRascunhos() {
+    for (const t of document.querySelectorAll('#v-minhas textarea[data-ref]')) st.rascunhos[t.dataset.ref] = t.value;
+  }
+  function desenharMinhas(d) {
+    if (document.activeElement && document.activeElement.closest && document.activeElement.closest('#v-minhas')
+        && ['TEXTAREA', 'SELECT'].includes(document.activeElement.tagName)) return;   // nao apaga o que ele esta escrevendo
+    guardarRascunhos();
+    const agora = Date.now(), etapasOficina = d && d.etapas;
+    const cartoes = (Array.isArray(d && d.os) ? d.os : []).map(o => {
+      const est = st.estados[o.ref] || {};
+      const itens = (o.itens || []).map(i => `<li><label class="${i.recusado ? 'recusado' : ''}"><input type="checkbox" data-ref="${esc(o.ref)}" data-item="${Number(i.i)}"${i.feito ? ' checked' : ''}${i.recusado ? ' disabled' : ''}><span>${esc(i.descricao || 'Item')}${i.quantidade != null && i.quantidade !== 1 ? ` <b>× ${esc(String(i.quantidade).replace('.', ','))}</b>` : ''}<br><span class="tipo">${i.tipo === 'peca' ? 'Peça' : i.tipo === 'servico' ? 'Serviço' : ''}${i.recusado ? ' · recusado pelo cliente' : ''}</span></span></label></li>`).join('');
+      const f3 = o.oficina_f3 || {};
+      const textos = [['O que fazer', f3.servicos_a_executar], ['Defeitos', f3.defeitos], ['Pátio', f3.obs_patio]].filter(x => x[1])
+        .map(([rot, t]) => `<div class="campo"><label>${rot}</label><div class="texto-os">${esc(t)}</div></div>`).join('');
+      const obs = (o.observacoes || []).map(x => `<div class="obs">${esc(x.texto)} <span class="apagado">· ${esc(x.nome)} ${esc(tempoDesde(x.quando, agora))}</span></div>`).join('');
+      const seletor = o.editavel ? `<div class="campo"><label for="et-${esc(o.ref)}">Etapa</label><select id="et-${esc(o.ref)}" data-ref="${esc(o.ref)}" data-campo="etapa">${etapasDaOs(o, etapasOficina).map(e => `<option${e === o.etapa ? ' selected' : ''}>${esc(e)}</option>`).join('')}</select></div>`
+        : `<div class="apagado">Etapa: <b>${esc(o.etapa || '—')}</b> (o PC desta OS ainda não recebe mudança pelo celular)</div>`;
+      const bancada = o.relogio && o.relogio.inicio_em && !o.relogio.terminou_em ? ` · na bancada ${esc(tempoDesde(o.relogio.inicio_em, agora))}` : '';
+      return `<article class="os"><div class="os-topo"><span class="placa">${esc(o.placa || '—')}</span><span class="modelo">${esc(o.modelo || '')}</span><span class="apagado">OS ${esc(o.numero ?? '?')}</span></div>
+        <div class="apagado">Entrou ${esc(tempoDesde(o.data_entrada || o.aberta_em, agora))}${bancada}${o.sincronizando ? ' · <span class="selo">sincronizando com o PC</span>' : ''}</div>
+        ${seletor}<div class="estado ${est.tom || ''}" data-estado="${esc(o.ref)}">${esc(est.msg || '')}</div>
+        ${textos}
+        ${itens ? `<div class="campo"><label>Itens (marque o que já fez)</label><ul class="itens">${itens}</ul></div>` : ''}
+        <div class="campo"><label for="ob-${esc(o.ref)}">Observação</label><textarea id="ob-${esc(o.ref)}" data-ref="${esc(o.ref)}" maxlength="500" placeholder="Ex.: barulho na roda dianteira">${esc(st.rascunhos[o.ref] || '')}</textarea>
+          <div><button class="botao" type="button" data-acao="obs" data-ref="${esc(o.ref)}">Salvar observação</button></div></div>
+        ${obs ? `<div class="campo"><label>Observações</label>${obs}</div>` : ''}</article>`;
+    }).join('');
+    $('#v-minhas').innerHTML = `<h2>Minhas OS · ${esc(d && d.mecanico || '')}</h2>` + (cartoes ? `<div class="lista">${cartoes}</div>` : '<p class="apagado">Nenhuma OS em andamento no seu nome.</p>');
+  }
+  function marcar(ref, msg, tom) {
+    st.estados[ref] = { msg, tom };
+    const el = document.querySelector(`[data-estado="${CSS.escape(ref)}"]`);
+    if (el) { el.textContent = msg; el.className = 'estado ' + (tom || ''); }
+  }
+  $('#v-minhas').addEventListener('change', async ev => {
+    const alvo = ev.target, ref = alvo.dataset.ref;
+    if (!ref) return;
+    if (alvo.dataset.campo === 'etapa') {
+      alvo.disabled = true; marcar(ref, 'Salvando…');
+      try { await rpc('celular_mecanico_etapa', { p_ref: ref, p_etapa: alvo.value }); marcar(ref, 'Etapa salva. O PC da oficina grava no programa quando conectar.', 'ok'); }
+      catch (e) { marcar(ref, e.message, 'ruim'); }
+      finally { alvo.disabled = false; alvo.blur(); atualizar(); }
+    } else if (alvo.dataset.item != null) {
+      alvo.disabled = true;
+      try { await rpc('celular_mecanico_registrar', { p_ref: ref, p_tipo: alvo.checked ? 'item_feito' : 'item_desfeito', p_item: Number(alvo.dataset.item), p_texto: null }); marcar(ref, alvo.checked ? 'Item marcado como feito.' : 'Item desmarcado.', 'ok'); }
+      catch (e) { alvo.checked = !alvo.checked; marcar(ref, e.message, 'ruim'); }
+      finally { alvo.disabled = false; }
+    }
+  });
+  $('#v-minhas').addEventListener('click', async ev => {
+    const b = ev.target.closest('button[data-acao="obs"]');
+    if (!b) return;
+    const ref = b.dataset.ref, caixa = document.querySelector(`textarea[data-ref="${CSS.escape(ref)}"]`);
+    const texto = caixa ? caixa.value.trim() : '';
+    if (!texto) { marcar(ref, 'Escreva a observação.', 'ruim'); return; }
+    b.disabled = true; marcar(ref, 'Salvando…');
+    try {
+      await rpc('celular_mecanico_registrar', { p_ref: ref, p_tipo: 'observacao', p_item: null, p_texto: texto.slice(0, 500) });
+      caixa.value = ''; delete st.rascunhos[ref]; marcar(ref, 'Observação salva.', 'ok'); b.disabled = false; atualizar();
+    } catch (e) { marcar(ref, e.message, 'ruim'); b.disabled = false; }
+  });
+
+  // ---------- partida ----------
+  if (sessao && configurada()) iniciar(); else { if (sessao) sair(); mostrar(false); }
+})();
+</script>
+</body>
+</html>
