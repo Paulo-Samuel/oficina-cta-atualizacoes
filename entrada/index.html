@@ -95,6 +95,18 @@
   .qtd button { width: 38px; height: 38px; border: 1px solid var(--borda-forte); border-radius: 3px; background: var(--card-2); color: var(--texto); font-size: 18px; font-weight: 700; }
   .qtd b { min-width: 26px; text-align: center; }
   .sac-item:not(.marcado) .qtd { opacity: .3; pointer-events: none; }
+  /* origem da peca (06/12/2026): Unidas (R$ 0,01) | CTA (com o valor do reajuste), so com a peca marcada */
+  .sac-item { flex-wrap: wrap; }
+  .origem { display: flex; align-items: center; gap: 8px; width: 100%; padding-left: 32px; }
+  .sac-item:not(.marcado) .origem { display: none; }
+  .origem .dois { display: inline-flex; border: 1px solid var(--borda-forte); border-radius: 3px; overflow: hidden; }
+  .origem .dois button { min-width: 72px; height: 38px; border: 0; background: var(--card-2); color: var(--texto); font-weight: 700; font-size: 14px; }
+  .origem .dois button + button { border-left: 1px solid var(--borda-forte); }
+  .origem .dois button[aria-pressed=true] { background: var(--cor); color: var(--cor-texto); }
+  .origem label { display: flex; flex: none; align-items: center; gap: 6px; font-size: 14px; }
+  .origem label[hidden] { display: none; }
+  .origem input { width: 92px; height: 38px; padding: 0 8px; border: 1px solid var(--borda-forte); border-radius: 3px; background: var(--card); color: var(--texto); font-size: 16px; }
+  .origem .servico { color: var(--apagado); font-size: 13px; }
   .barra-envio { position: fixed; left: 0; right: 0; bottom: 0; z-index: 3; background: var(--bg); border-top: 1px solid var(--borda-forte); padding: 10px 14px calc(10px + env(safe-area-inset-bottom)); }
   .barra-envio > div { max-width: 532px; margin: 0 auto; }
   .msg { margin: 0 0 8px; padding: 10px 12px; border-radius: 3px; border-left: 4px solid currentColor; font-size: 14px; }
@@ -117,6 +129,19 @@
   .enviada { text-align: center; }
   .enviada .grande { display: inline-grid; place-items: center; width: 64px; height: 64px; margin: 4px auto 8px; border-radius: 4px; background: var(--ok-claro); color: var(--ok); font-size: 34px; font-weight: 700; }
   .enviada .botao { margin-top: 14px; }
+  /* SAC pela nuvem (06/12/2026): videos da parada e a lista dos pedidos da oficina (sac_pedidos) */
+  .videos { list-style: none; margin: 8px 0 0; padding: 0; }
+  .videos li { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 10px; margin-top: 6px; border: 1px solid var(--ok); border-radius: 3px; background: var(--card-2); font-size: 14px; }
+  .videos button { background: none; border: 0; color: var(--ruim); font-weight: 700; font-size: 14px; padding: 4px 6px; }
+  .pedidos { list-style: none; margin: 0; padding: 0; }
+  .pedidos li { padding: 12px 0; border-bottom: 1px solid var(--borda); font-size: 14px; }
+  .pedidos li:last-child { border-bottom: 0; }
+  .pedidos .topo { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
+  .pedidos b { font-family: ui-monospace, Consolas, monospace; font-size: 15px; }
+  .minis { display: flex; gap: 6px; margin: 8px 0 4px; }
+  .minis img, .minis span { width: 56px; height: 56px; border-radius: 3px; object-fit: cover; background: var(--card-2); border: 1px solid var(--borda); display: inline-grid; place-items: center; font-size: 12px; color: var(--apagado); }
+  .pedidos .itens { margin: 4px 0 0; color: var(--apagado); }
+  .pedidos .total { font-weight: 700; }
 </style>
 </head>
 <body>
@@ -148,6 +173,7 @@
     <div class="card">
       <h2><span class="passo">1</span>Veículo</h2>
       <label class="campo">Placa<input id="placa" required maxlength="8" inputmode="text" autocapitalize="characters" placeholder="ABC1D23"></label>
+      <datalist id="lista-carros"></datalist>
       <p class="dica-placa" id="dica-placa" hidden></p>
       <div data-so="os">
         <label class="campo">Cliente<input id="cliente" list="lista-clientes" placeholder="Locadora, empresa ou pessoa física" autocapitalize="words"></label>
@@ -162,6 +188,10 @@
       <p class="apagado" id="ajuda-fotos">Toque em cada quadro para tirar a foto, ou tire todas com a câmera e escolha de uma vez.</p>
       <div class="fotos" id="fotos"></div>
       <label class="varias"><svg class="mi" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="M21 16l-5-5-8 8"/></svg>Escolher várias fotos<input type="file" id="varias-fotos" accept="image/*" multiple aria-label="Escolher várias fotos"></label>
+      <div data-so="orcamento">
+        <label class="varias"><svg class="mi" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="6" width="13" height="12" rx="2"/><path d="M16 10l5-3v10l-5-3"/></svg>Gravar ou escolher vídeo<input type="file" id="videos-entrada" accept="video/*" multiple aria-label="Gravar ou escolher vídeo"></label>
+        <ul class="videos" id="videos"></ul>
+      </div>
     </div>
     <div class="card" data-so="orcamento">
       <h2><span class="passo">3</span>Itens do orçamento <span class="apagado" id="contagem-itens"></span></h2>
@@ -182,6 +212,13 @@
     <button class="botao" type="button" id="nova">Novo envio</button>
   </section>
 
+  <section class="card" id="tela-sac-pedidos" hidden>
+    <h2>Pedidos de SAC da oficina</h2>
+    <p class="apagado">Todos os pedidos (deste aparelho, dos outros e do PC). Quem faz no portal da Unidas é o PC da oficina.</p>
+    <div class="msg erro" id="aviso-login" hidden>O login do portal da Unidas venceu: faça o login do portal da Unidas no PC da oficina (botão Relogar). Os pedidos esperando andam sozinhos depois.</div>
+    <ul class="pedidos" id="sac-pedidos"></ul>
+  </section>
+
   <section class="card" id="tela-envios" hidden>
     <h2>Meus últimos envios</h2>
     <ul class="envios" id="envios"></ul>
@@ -195,6 +232,8 @@
   const CHAVE = 'sb_publishable_01273TSKNqVnSbDioqcJZA_yxmcH8lR';
   const TIPOS = [['frente', 'Frente'], ['traseira', 'Traseira'], ['esquerda', 'Lado esquerdo'], ['direita', 'Lado direito'], ['painel', 'Painel (km)']];
   const MAX_EXTRAS = 10;
+  const MAX_VIDEOS = 3;
+  const LIMITE_VIDEO = 10 * 1024 * 1024;  // o que o portal da Unidas aceita por arquivo
   const PLACA_RE = /^[A-Z]{3}[0-9][A-Z0-9][0-9]{2}$/;
   const $ = s => document.querySelector(s);
   const esc = t => String(t ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -202,18 +241,32 @@
   const ler = k => { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch (e) { return null; } };
   let sessao = ler('cta-sessao');      // {access_token, refresh_token, expira}
   let aparelho = ler('cta-aparelho');  // {aparelho_id, oficina_id, oficina, nome}
-  let modo = ler('cta-modo') === 'orcamento' ? 'orcamento' : 'os';
+  // gotech.app.br/sac (06/12/2026) abre direto no Orcamento SAC: .../entrada/?modo=sac (o pareamento continua o mesmo)
+  const pedeSac = new URLSearchParams(location.search).get('modo') === 'sac';
+  let modo = pedeSac || ler('cta-modo') === 'orcamento' ? 'orcamento' : 'os';
+  let modoPedido = modo;               // o SAC so aparece quando a lista do programa chega: guarda o pedido ate la
   const fotos = {};                    // tipo -> Blob (ja reduzida)
   let extras = 0;
   let sac = null;                      // {itens: [{nome, rotulo, quantidade}], pacotes, concluir} -- o programa manda nas listas
   const sacQtd = {};                   // nome -> quantidade escolhida
+  const sacOrigem = {};                // nome -> {origem: 'unidas'|'cta', reajuste} das PECAS (servico nao tem)
+  const origemLembrada = ler('cta-sac-origem') || {};  // a ultima escolha por peca (sempre trocavel)
   let veiculos = {};                   // placa -> {cliente, km}: placas ja atendidas (o programa manda)
   let clienteAuto = '';                // o cliente que a placa preencheu (a pessoa pode trocar)
   let entradaId = null;                // o mesmo id se a pessoa tentar de novo (as fotos que ja foram nao sobem em dobro)
+  const videos = [];                   // [{blob, nome}] videos da parada (so no Orcamento SAC; sobem como estao)
+  let carros = {};                     // placa -> {carro, os_numero}: carros da Unidas no patio (o programa manda)
+  let sacNuvem = false;                // o servidor ja tem a lista dos pedidos da oficina (supabase/v27_sac_pela_nuvem.sql)
+  const casa = () => (sac && sac.oficina) || 'oficina';  // o nome da oficina nas pecas dela (Unidas | <nome>)
 
   function mostrar(...ids) {
     ['tela-desconectado', 'tela-conectar', 'tela-entrada', 'tela-enviada', 'tela-envios', 'rodape'].forEach(id => { $('#' + id).hidden = !ids.includes(id); });
     $('#modos').hidden = !ids.includes('tela-entrada') || !temSac();
+    mostrarPedidosSac();
+  }
+  function mostrarPedidosSac() {
+    const aberto = !!aparelho && sacNuvem && modo === 'orcamento' && (!$('#tela-entrada').hidden || !$('#tela-enviada').hidden);
+    $('#tela-sac-pedidos').hidden = !aberto;
   }
   function aviso(el, texto, tipo) { el.hidden = !texto; el.textContent = texto || ''; el.className = 'msg ' + (tipo || 'info'); }
   const temSac = () => !!(sac && sac.itens && sac.itens.length);
@@ -288,8 +341,13 @@
       ? 'Toque em cada quadro para tirar a foto, ou tire todas com a câmera e escolha de uma vez.'
       : 'O portal da Unidas pede as fotos do carro na parada. Tire pelo menos uma.';
     aviso($('#msg-envio'), '');
+    // a placa do SAC sugere os carros da Unidas que estao no patio; a da OS, nada (o cliente vem da placa)
+    if (modo === 'orcamento' && Object.keys(carros).length) $('#placa').setAttribute('list', 'lista-carros'); else $('#placa').removeAttribute('list');
+    document.title = modo === 'orcamento' ? 'Go Tech · SAC' : 'Go Tech · Entrada';
     atualizarPlaca();
     atualizarBotao();
+    mostrarPedidosSac();
+    if (modo === 'orcamento') carregarPedidosSac();
   }
   document.querySelectorAll('[data-modo]').forEach(b => b.addEventListener('click', () => { definirModo(b.dataset.modo); window.scrollTo(0, 0); }));
 
@@ -298,7 +356,7 @@
     const itens = itensMarcados().length;
     const b = $('#enviar');
     if (modo === 'os') b.innerHTML = `Abrir OS<small>${n ? `${n} foto${n > 1 ? 's' : ''}` : 'sem foto ainda'}</small>`;
-    else b.innerHTML = `Enviar orçamento<small>${n} foto${n === 1 ? '' : 's'} · ${itens} ite${itens === 1 ? 'm' : 'ns'}</small>`;
+    else b.innerHTML = `Enviar orçamento<small>${n} foto${n === 1 ? '' : 's'}${videos.length ? ` · ${videos.length} vídeo${videos.length > 1 ? 's' : ''}` : ''} · ${itens} ite${itens === 1 ? 'm' : 'ns'}</small>`;
     $('#contagem-fotos').textContent = n ? `· ${n}` : '';
     $('#contagem-itens').textContent = itens ? `· ${itens} marcado${itens > 1 ? 's' : ''}` : '';
   }
@@ -344,6 +402,29 @@
     ev.target.value = '';
     if (sobraram) aviso($('#msg-envio'), `${sobraram} foto(s) ficaram de fora: o limite é ${TIPOS.length + MAX_EXTRAS} por envio.`, 'erro');
   });
+  // videos da parada (Orcamento SAC): sobem como estao, ate 3 e ate 10 MB cada (o limite do portal)
+  function mostrarVideos() {
+    $('#videos').innerHTML = videos.map((v, n) => `<li><span>▶ ${esc(v.nome)} · ${(v.blob.size / 1048576).toFixed(1).replace('.', ',')} MB</span><button type="button" data-tirar-video="${n}">Tirar</button></li>`).join('');
+    atualizarBotao();
+  }
+  $('#videos-entrada').addEventListener('change', ev => {
+    const recusados = [];
+    for (const arquivo of [...(ev.target.files || [])]) {
+      if (!/^video\//.test(arquivo.type || 'video/')) { recusados.push(`${arquivo.name} não é vídeo`); continue; }
+      if (arquivo.size > LIMITE_VIDEO) { recusados.push(`${arquivo.name} passa de 10 MB (o portal não aceita): grave um vídeo mais curto`); continue; }
+      if (videos.length >= MAX_VIDEOS) { recusados.push(`o limite é ${MAX_VIDEOS} vídeos por pedido`); break; }
+      videos.push({ blob: arquivo, nome: arquivo.name || `vídeo ${videos.length + 1}` });
+    }
+    ev.target.value = '';
+    mostrarVideos();
+    if (recusados.length) aviso($('#msg-envio'), recusados.join('; ') + '.', 'erro');
+  });
+  $('#videos').addEventListener('click', ev => {
+    const b = ev.target.closest('[data-tirar-video]');
+    if (b) { videos.splice(Number(b.dataset.tirarVideo), 1); mostrarVideos(); }
+  });
+  const extensaoVideo = b => ({ 'video/quicktime': 'mov', 'video/webm': 'webm', 'video/3gpp': '3gp' }[b.type] || 'mp4');
+
   function reduzir(arquivo, maximo = 1600, qualidade = 0.82) {
     return new Promise((ok, falha) => {
       const img = new Image();
@@ -371,6 +452,10 @@
     dica.textContent = '';
     if (!PLACA_RE.test(placa)) {
       if (clienteAuto && cliente.value === clienteAuto) trocar('');
+    } else if (modo === 'orcamento' && carros[placa]) {
+      const c = carros[placa];
+      dica.className = 'dica-placa conhecida';
+      dica.textContent = `✓ Unidas no pátio${c.os_numero ? ` · OS ${c.os_numero}` : ''}${c.carro ? ` · ${c.carro}` : ''}`;
     } else if (veiculos[placa]) {
       const v = veiculos[placa];
       const unidas = /unidas/i.test(v.cliente || '');
@@ -407,10 +492,19 @@
     const pacotes = (sac.pacotes || []).map((p, n) => `<button type="button" data-pacote="${n}">${esc(p.nome)}<small>${esc(p.itens.map(i => nomeItem(i.nome).split(' ')[0] + (i.quantidade > 1 ? ` ×${i.quantidade}` : '')).join(' + '))}</small></button>`).join('');
     $('#sac-itens').innerHTML = (pacotes ? `<div class="pacotes">${pacotes}</div>` : '') + sac.itens.map((i, n) => {
       sacQtd[i.nome] = i.quantidade || 1;
+      // peca: Unidas | CTA, ja marcado com a ultima escolha deste celular ou a do programa (programa antigo sem
+      // 'material': nada aparece e vale o padrao do catalogo no PC)
+      let origem = '';
+      if (i.material) {
+        const o = sacOrigem[i.nome] = { origem: origemLembrada[i.nome] || i.origem || null, reajuste: i.reajuste || null };
+        origem = `<div class="origem"><span class="dois" role="group" aria-label="De quem é a peça"><button type="button" data-origem="unidas" aria-pressed="${o.origem === 'unidas'}">Unidas</button><button type="button" data-origem="cta" aria-pressed="${o.origem === 'cta'}">${esc(casa())}</button></span>
+          <label${o.origem === 'cta' ? '' : ' hidden'}>R$<input inputmode="decimal" data-reajuste placeholder="valor" value="${o.reajuste ? esc(String(o.reajuste).replace('.', ',')) : ''}" aria-label="Reajustar para (reais)"></label></div>`;
+      } else if (i.material === false) origem = '<div class="origem"><span class="servico">mão de obra</span></div>';
       return `<div class="sac-item" data-nome="${esc(i.nome)}"><label><input type="checkbox" id="sac-${n}"><span>${esc(i.rotulo || i.nome)}</span></label>
-        <div class="qtd"><button type="button" data-mais="-1" aria-label="Menos">−</button><b>${sacQtd[i.nome]}</b><button type="button" data-mais="1" aria-label="Mais">+</button></div></div>`;
+        <div class="qtd"><button type="button" data-mais="-1" aria-label="Menos">−</button><b>${sacQtd[i.nome]}</b><button type="button" data-mais="1" aria-label="Mais">+</button></div>${origem}</div>`;
     }).join('');
   }
+  const lerReais = t => { const s = String(t || '').replace(/[^\d,.]/g, ''); const n = Number(s.includes(',') ? s.replace(/\./g, '').replace(',', '.') : s); return n > 0 ? Math.round(n * 100) / 100 : null; };
   function marcarItem(nome, marcado, quantidade) {
     const item = [...document.querySelectorAll('.sac-item')].find(d => d.dataset.nome === nome);
     if (!item) return;
@@ -429,11 +523,21 @@
   }
   $('#sac-itens').addEventListener('change', ev => {
     const item = ev.target.closest('.sac-item');
-    if (item) { item.classList.toggle('marcado', ev.target.checked); atualizarBotao(); }
+    if (item && ev.target.type === 'checkbox') { item.classList.toggle('marcado', ev.target.checked); atualizarBotao(); }  // nao o valor do reajuste
   });
   $('#sac-itens').addEventListener('click', ev => {
     const pacote = ev.target.closest('[data-pacote]');
     if (pacote) { usarPacote(Number(pacote.dataset.pacote)); return; }
+    const dono = ev.target.closest('[data-origem]');
+    if (dono) {
+      const item = dono.closest('.sac-item');
+      const o = sacOrigem[item.dataset.nome];
+      o.origem = dono.dataset.origem;
+      item.querySelectorAll('[data-origem]').forEach(x => x.setAttribute('aria-pressed', x === dono));
+      item.querySelector('.origem label').hidden = o.origem !== 'cta';
+      if (o.origem === 'cta') item.querySelector('[data-reajuste]').focus();
+      return;
+    }
     const b = ev.target.closest('[data-mais]');
     if (!b) return;
     const item = b.closest('.sac-item');
@@ -441,12 +545,23 @@
     sacQtd[nome] = Math.min(99, Math.max(1, (sacQtd[nome] || 1) + Number(b.dataset.mais)));
     item.querySelector('b').textContent = sacQtd[nome];
   });
+  $('#sac-itens').addEventListener('input', ev => {
+    const campo = ev.target.closest('[data-reajuste]');
+    if (campo) sacOrigem[campo.closest('.sac-item').dataset.nome].reajuste = lerReais(campo.value);
+  });
   const itensMarcados = () => [...document.querySelectorAll('.sac-item')].filter(d => d.querySelector('input').checked)
-    .map(d => ({ nome: d.dataset.nome, quantidade: sacQtd[d.dataset.nome] || 1 }));
+    .map(d => {
+      const o = sacOrigem[d.dataset.nome];
+      const item = { nome: d.dataset.nome, quantidade: sacQtd[d.dataset.nome] || 1 };
+      return o ? { ...item, origem: o.origem, reajuste: o.origem === 'cta' ? o.reajuste : null } : item;
+    });
+  const textoOrigem = i => i.origem === 'unidas' ? ' · Unidas' : i.origem === 'cta' ? ` · ${casa()} R$ ${String(i.reajuste).replace('.', ',')}` : '';
 
   function limparFormulario() {
     $('#tela-entrada').reset();
     Object.keys(fotos).forEach(k => delete fotos[k]);
+    videos.length = 0;
+    $('#videos').innerHTML = '';
     $('#fotos').innerHTML = '';
     extras = 0;
     TIPOS.forEach(([t, n]) => quadro(t, n));
@@ -468,12 +583,18 @@
     let pedido = null;
     if (modo === 'orcamento') {
       const itens = itensMarcados();
-      if (!lista.length) { aviso(msg, 'O SAC da Unidas pede as fotos do carro na parada: tire pelo menos uma.', 'erro'); return; }
+      if (!lista.length && !videos.length) { aviso(msg, 'O SAC da Unidas pede as fotos (ou um vídeo) do carro na parada: tire pelo menos uma.', 'erro'); return; }
       if (!itens.length) { aviso(msg, 'Toque num pacote ou marque os itens do orçamento.', 'erro'); return; }
+      const semDono = itens.find(i => 'origem' in i && !i.origem);
+      if (semDono) { aviso(msg, `Diga se a peça “${nomeItem(semDono.nome)}” é da Unidas ou da ${casa()}.`, 'erro'); return; }
+      const semValor = itens.find(i => i.origem === 'cta' && !i.reajuste);
+      if (semValor) { aviso(msg, `Informe o valor do reajuste da peça ${casa()} “${nomeItem(semValor.nome)}”.`, 'erro'); return; }
+      itens.forEach(i => { if (i.origem) origemLembrada[i.nome] = i.origem; });
+      guardar('cta-sac-origem', origemLembrada);
       const agora = new Date();
       pedido = { itens, hora: `${String(agora.getHours()).padStart(2, '0')}:${String(agora.getMinutes()).padStart(2, '0')}` };
-      const resumo = itens.map(i => `• ${nomeItem(i.nome)}${i.quantidade > 1 ? ` (${i.quantidade})` : ''}`).join('\n');
-      if (!confirm(`Orçamento SAC da Unidas para ${placa}:\nparada às ${pedido.hora}, com ${lista.length} foto(s), e os itens:\n${resumo}\n\n`
+      const resumo = itens.map(i => `• ${nomeItem(i.nome)}${i.quantidade > 1 ? ` (${i.quantidade})` : ''}${textoOrigem(i)}`).join('\n');
+      if (!confirm(`Orçamento SAC da Unidas para ${placa}:\nparada às ${pedido.hora}, com ${lista.length} foto(s)${videos.length ? ` e ${videos.length} vídeo(s)` : ''}, e os itens:\n${resumo}\n\n`
         + (sac.concluir ? 'O orçamento vai direto para a aprovação da Unidas. Confirma?' : 'O escritório confere e conclui. Confirma?'))) return;
     } else {
       if (!$('#cliente').value.trim() && !veiculos[placa]) { aviso(msg, 'Placa nova: informe o cliente.', 'erro'); $('#cliente').focus(); return; }
@@ -501,6 +622,19 @@
         } catch (e) { if (e.status !== 409 && !/exist/i.test(e.message)) throw e; }  // ja tinha subido numa tentativa anterior
         enviadas.push({ caminho, tipo: tipo.startsWith('extra') ? 'extra' : tipo });
       }
+      if (modo === 'orcamento') {
+        for (const [i, v] of videos.entries()) {
+          aviso(msg, `Enviando vídeo ${i + 1} de ${videos.length}…`);
+          const caminho = `${aparelho.oficina_id}/${entradaId}/video${i + 1}.${extensaoVideo(v.blob)}`;
+          try {
+            await chamar('POST', `/storage/v1/object/entradas/${caminho}`, v.blob, { ...(await comToken()), 'Content-Type': v.blob.type || 'video/mp4' });
+          } catch (e) {
+            if (e.status === 413 || /mime|not supported|size/i.test(e.message)) throw new Error('O servidor ainda não aceita vídeo (falta ligar no servidor): tire o vídeo e mande só as fotos.');
+            if (e.status !== 409 && !/exist/i.test(e.message)) throw e;
+          }
+          enviadas.push({ caminho, tipo: 'extra' });
+        }
+      }
       aviso(msg, modo === 'os' ? 'Gravando a entrada…' : 'Gravando o orçamento…');
       barra.firstElementChild.style.width = '92%';
       const conhecido = veiculos[placa] || {};
@@ -523,6 +657,7 @@
       limparFormulario();
       mostrar('tela-enviada', 'tela-envios', 'rodape');
       carregarEnvios();
+      if (modo === 'orcamento') carregarPedidosSac();
       window.scrollTo(0, 0);
     } catch (e) {
       aviso(msg, `${e.message} Nada se perde: toque em enviar de novo.`, 'erro');
@@ -547,9 +682,13 @@
       (l.veiculos || []).forEach(v => { if (v && v.placa) veiculos[v.placa] = v; });
       const antes = JSON.stringify(sac);
       sac = l.sac || null;
+      carros = {};
+      ((sac && sac.carros) || []).forEach(c => { if (c && c.placa) carros[c.placa] = c; });
+      $('#lista-carros').innerHTML = Object.values(carros).map(c => `<option value="${esc(c.placa)}">${esc([c.carro, c.os_numero ? `OS ${c.os_numero}` : ''].filter(Boolean).join(' · '))}</option>`).join('');
       if (JSON.stringify(sac) !== antes) montarSac();
       $('#modos').hidden = $('#tela-entrada').hidden || !temSac();
-      definirModo(modo);
+      definirModo(modoPedido === 'orcamento' && temSac() ? 'orcamento' : modo);
+      modoPedido = null;
     } catch (e) { /* sem internet: segue sem a lista */ }
   }
   const SAC_SITUACOES = { pendente: ['espera', 'na fila do programa'], rodando: ['espera', 'enviando ao portal…'],
@@ -573,6 +712,50 @@
       }).join('');
     } catch (e) { /* sem internet */ }
   }
+  // ---------- pedidos de SAC da oficina (sac_pedidos: o PC publica, aqui so le) ----------
+  const SITUACOES_PEDIDO = { pendente: ['espera', 'na fila do PC'], rodando: ['espera', 'enviando ao portal…'],
+    preenchido: ['espera', 'preenchido (falta concluir)'], concluido: ['ok', 'enviado para aprovação'], erro: ['erro', 'com problema'],
+    aguardando_login: ['erro', 'aguardando o login do portal'], descartado: ['espera', 'descartado'] };
+  const miniaturas = {};               // caminho -> objectURL (a foto e privada: baixa com o token)
+  async function miniatura(caminho) {
+    if (!miniaturas[caminho]) {
+      miniaturas[caminho] = (async () => {
+        const r = await fetch(`${SUPABASE}/storage/v1/object/authenticated/entradas/${caminho.split('/').map(encodeURIComponent).join('/')}`, { headers: { apikey: CHAVE, ...(await comToken()) } });
+        if (!r.ok) throw new Error(String(r.status));
+        return URL.createObjectURL(await r.blob());
+      })().catch(() => { delete miniaturas[caminho]; return null; });
+    }
+    return miniaturas[caminho];
+  }
+  const reaisBr = v => Number(v).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+  let carregandoPedidos = false;
+  async function carregarPedidosSac() {
+    if (!aparelho || carregandoPedidos) return;
+    carregandoPedidos = true;
+    try {
+      const lista = await chamar('GET', '/rest/v1/sac_pedidos?select=pedido,placa,origem,aparelho,itens,situacao,mensagem,total,midias,total_midias,criado_em,atualizado_em&order=atualizado_em.desc&limit=20', undefined, await comToken()) || [];
+      sacNuvem = true;
+      $('#aviso-login').hidden = !lista.some(p => p.situacao === 'aguardando_login');
+      $('#sac-pedidos').innerHTML = lista.length ? lista.map((p, n) => {
+        const [classe, texto] = SITUACOES_PEDIDO[p.situacao] || ['espera', p.situacao];
+        const quando = new Date(p.atualizado_em).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
+        const itens = (p.itens || []).map(i => `${esc(i.rotulo || i.nome)}${i.quantidade > 1 ? ` ×${i.quantidade}` : ''}${textoOrigem(i)}`).join(', ');
+        const minis = (p.midias || []).map((m, k) => `<img alt="" data-mini="${esc(m.caminho)}" id="mini-${n}-${k}">`).join('');
+        const resto = (p.total_midias || 0) - (p.midias || []).length;
+        return `<li><div class="topo"><span><b>${esc(p.placa)}</b><span class="tipo">${p.origem === 'pc' ? 'PC' : esc(p.aparelho || 'celular')}</span><br><span class="apagado">${quando}</span></span>`
+          + `<span class="situacao ${classe}">${texto}</span></div>`
+          + (minis || resto > 0 ? `<div class="minis">${minis}${resto > 0 ? `<span>+${resto}</span>` : ''}</div>` : '')
+          + `<p class="itens">${itens || '—'}</p>`
+          + (p.total != null ? `<p class="total">Total do orçamento: ${reaisBr(p.total)}</p>` : '')
+          + (p.mensagem && p.situacao !== 'concluido' ? `<p class="apagado">${esc(p.mensagem)}</p>` : '') + '</li>';
+      }).join('') : '<li class="apagado">Nenhum pedido de SAC nos últimos 30 dias.</li>';
+      document.querySelectorAll('[data-mini]').forEach(async img => { const url = await miniatura(img.dataset.mini); if (url) img.src = url; else img.remove(); });
+    } catch (e) {
+      if (e.status === 404 || e.status === 400 || e.status === 401 || e.status === 403) sacNuvem = false;  // servidor sem a lista ainda
+    } finally { carregandoPedidos = false; mostrarPedidosSac(); }
+  }
+  setInterval(() => { if (document.visibilityState === 'visible' && modo === 'orcamento' && aparelho) carregarPedidosSac(); }, 30000);
+
   $('#sair').addEventListener('click', () => {
     if (!confirm('Desconectar este celular da oficina? Para usar de novo, será preciso conectar pelo QR Code ou link.')) return;
     guardar('cta-aparelho', null); guardar('cta-sessao', null); aparelho = null; sessao = null; iniciar();
