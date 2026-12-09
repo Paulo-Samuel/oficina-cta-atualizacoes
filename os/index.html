@@ -1,0 +1,336 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; connect-src https://ysoiqefnkjtessyhwzug.supabase.co; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<meta name="theme-color" content="#f6f4ee">
+<title>Orçamento e andamento do seu veículo</title>
+<!--
+  Link do orçamento e do andamento da OS (Go Tech, 22/11/2026; docs/atendimento-cliente.md, supabase/os_link.sql).
+  - O cliente da oficina abre o link que recebeu (…/os/#<código>), sem login. O código vem depois do # : não vai
+    para o servidor desta página nem aparece em "Referer".
+  - A página fala SÓ com quatro funções da nuvem: os_link_ver (lê o retrato da OS deste código) e os_link_responder
+    (manda aprovar/recusar de cada item, o nome e o comentário); depois da entrega, os_link_nps_ver e
+    os_link_nps_responder (supabase/os_link_nps.sql: nota de 0 a 10 e comentário, uma por OS). A chave que está aqui é a PÚBLICA (anon).
+  - Tudo que vem da nuvem entra na tela como texto (esc()), nunca como HTML.
+  - Nada fica guardado no aparelho (sem localStorage, sem cookie).
+-->
+<style>
+  :root { --fundo: #f6f4ee; --cartao: #fff; --tinta: #1c1b18; --fraco: #6b675e; --linha: #e2ded3; --ambar: #b45309; --ok: #15803d; --nao: #b91c1c; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--fundo); color: var(--tinta); font: 16px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  main { max-width: 640px; margin: 0 auto; padding: 16px 14px 48px; }
+  h1 { font-size: 20px; margin: 0; }
+  h2 { font-size: 16px; margin: 0 0 10px; }
+  p { margin: 0 0 8px; }
+  .topo { padding: 6px 2px 14px; }
+  .topo small, .fraco { color: var(--fraco); font-size: 13px; }
+  .cartao { background: var(--cartao); border: 1px solid var(--linha); border-radius: 12px; padding: 14px; margin-bottom: 14px; }
+  .etapa { font-size: 19px; font-weight: 700; color: var(--ambar); margin: 0 0 4px; }
+  .passos { display: flex; gap: 4px; margin: 12px 0 6px; padding: 0; list-style: none; }
+  .passos li { flex: 1; text-align: center; font-size: 11px; color: var(--fraco); padding-top: 8px; border-top: 4px solid var(--linha); }
+  .passos li.feito { border-color: var(--ambar); color: var(--tinta); }
+  .passos li.atual { font-weight: 700; }
+  .tempo { list-style: none; margin: 10px 0 0; padding: 0; font-size: 14px; }
+  .tempo li { padding: 6px 0; border-top: 1px dashed var(--linha); display: flex; justify-content: space-between; gap: 10px; }
+  .item { border-top: 1px solid var(--linha); padding: 12px 0; }
+  .item:first-of-type { border-top: 0; }
+  .item .linha { display: flex; justify-content: space-between; gap: 12px; align-items: baseline; }
+  .item .valor { font-weight: 700; white-space: nowrap; }
+  .item .linha > span:first-child { min-width: 0; overflow-wrap: anywhere; }
+  .item .estado { font-size: 13px; font-weight: 600; margin-top: 4px; }
+  .estado.sim { color: var(--ok); } .estado.nao { color: var(--nao); } .estado.espera { color: var(--ambar); }
+  .escolha { display: flex; gap: 8px; margin-top: 8px; }
+  button { font: inherit; border-radius: 10px; border: 1px solid var(--linha); background: #fff; color: var(--tinta); padding: 12px 14px; min-height: 46px; cursor: pointer; }
+  .escolha button { flex: 1; font-weight: 600; }
+  .escolha button[aria-pressed="true"].sim { background: var(--ok); border-color: var(--ok); color: #fff; }
+  .escolha button[aria-pressed="true"].nao { background: var(--nao); border-color: var(--nao); color: #fff; }
+  button.principal { width: 100%; background: var(--tinta); border-color: var(--tinta); color: #fff; font-weight: 700; }
+  button.largo { width: 100%; margin-bottom: 6px; }
+  button:disabled { opacity: .5; cursor: not-allowed; }
+  .totais { border-top: 2px solid var(--tinta); margin-top: 6px; padding-top: 10px; }
+  .totais div { display: flex; justify-content: space-between; padding: 3px 0; }
+  .totais .forte { font-weight: 700; font-size: 17px; }
+  label { display: block; font-size: 14px; font-weight: 600; margin: 12px 0 4px; }
+  input[type=text], textarea { width: 100%; font: inherit; padding: 12px; border: 1px solid var(--linha); border-radius: 10px; background: #fff; color: var(--tinta); }
+  .aceite { display: flex; gap: 10px; align-items: flex-start; font-weight: 400; background: var(--fundo); border-radius: 10px; padding: 12px; }
+  .aceite input { width: 22px; height: 22px; margin-top: 2px; flex: none; }
+  .aviso { border-radius: 10px; padding: 12px; margin: 10px 0; font-size: 14px; }
+  .aviso.erro { background: #fef2f2; color: var(--nao); } .aviso.ok { background: #f0fdf4; color: var(--ok); }
+  .notas { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; margin: 10px 0 4px; padding: 0; border: 0; }
+  .notas button { padding: 0; min-height: 46px; font-weight: 700; }
+  .notas button[aria-pressed="true"] { background: var(--tinta); border-color: var(--tinta); color: #fff; }
+  .extremos { display: flex; justify-content: space-between; font-size: 12px; color: var(--fraco); }
+  .fotos { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+  .fotos img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 8px; }
+  footer { text-align: center; color: var(--fraco); font-size: 12px; padding-top: 6px; }
+  a { color: var(--ambar); }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<main>
+  <div class="topo"><h1 id="oficina">Carregando…</h1><small id="sub"></small></div>
+  <div id="conteudo" aria-live="polite"><div class="cartao"><p class="fraco">Buscando as informações do seu veículo…</p></div></div>
+  <footer><span id="contato"></span><p>Página gerada pelo sistema Go Tech. Este link é só seu: não repasse.</p></footer>
+</main>
+<script>
+// ==== link (puro: sem DOM; tests/test_os_link_web.py roda este trecho no Node) ====
+function lerCodigo(hash) {
+  // "#abc...", "#t=abc..." ou "#/abc..." -> o código; qualquer outra coisa -> ''
+  const bruto = String(hash || '').replace(/^#\/?/, '').replace(/^t=/, '');
+  return /^[A-Za-z0-9_-]{40,64}$/.test(bruto) ? bruto : '';
+}
+function dinheiro(centavos) {
+  const v = Math.round(Number(centavos) || 0);
+  const inteiro = Math.floor(Math.abs(v) / 100).toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+  return (v < 0 ? '-' : '') + 'R$ ' + inteiro + ',' + String(Math.abs(v) % 100).padStart(2, '0');
+}
+function esc(t) {
+  return String(t == null ? '' : t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+}
+function dataHora(iso) {
+  if (!iso) return '';
+  const m = /^(\d{4})-(\d{2})-(\d{2})(?:[T ](\d{2}):(\d{2}))?/.exec(String(iso));
+  return m ? `${m[3]}/${m[2]}/${m[1]}${m[4] ? ` ${m[4]}:${m[5]}` : ''}` : '';
+}
+const MOTIVOS = {
+  invalido: 'Este link não existe. Confira se copiou o endereço inteiro ou peça um novo link à oficina.',
+  expirado: 'Este link passou da validade. Peça um novo link à oficina.',
+  revogado: 'A oficina desativou este link. Peça um novo, se precisar.',
+  muitas_tentativas: 'Muitas tentativas em pouco tempo. Espere alguns minutos e abra o link de novo.',
+  mudou: 'A oficina atualizou o orçamento enquanto você olhava. Veja os itens de novo antes de responder.',
+  fechado: 'Este orçamento não aceita mais respostas por aqui. Fale com a oficina.',
+  sem_aceite: 'Marque a caixa de autorização para enviar a resposta.',
+  nome: 'Escreva o seu nome (de 2 a 80 letras).',
+  comentario: 'O comentário pode ter até 500 letras.',
+  itens: 'Não deu para ler a sua resposta. Recarregue a página e tente de novo.',
+  ja_respondeu: 'Você já respondeu a esta pesquisa. Obrigado!',
+  sem_pesquisa: 'A pesquisa só abre depois que o veículo é entregue.',
+  nota: 'Escolha uma nota de 0 a 10.',
+};
+function motivoTexto(m) { return MOTIVOS[m] || 'Não deu para concluir agora. Tente de novo em instantes.'; }
+// itens que o cliente ainda pode responder: pendentes no retrato e sem resposta já enviada (respondidos)
+function pendentes(retrato, respondidos) {
+  if (!retrato || !retrato.pode_responder || !Array.isArray(retrato.itens)) return [];
+  return retrato.itens.filter(i => i.aprovado === null && !(respondidos && respondidos[String(i.id)]));
+}
+// resumo do que o cliente marcou: {aprovados, recusados, faltam, total_centavos, itens: [{id, aprovado}]}
+function resumo(retrato, respondidos, escolhas) {
+  const lista = pendentes(retrato, respondidos);
+  const r = { aprovados: 0, recusados: 0, faltam: 0, total_centavos: 0, itens: [] };
+  for (const i of lista) {
+    const e = escolhas ? escolhas[String(i.id)] : undefined;
+    if (e === true) { r.aprovados++; r.total_centavos += Number(i.valor_centavos) || 0; r.itens.push({ id: i.id, aprovado: true }); }
+    else if (e === false) { r.recusados++; r.itens.push({ id: i.id, aprovado: false }); }
+    else r.faltam++;
+  }
+  return r;
+}
+function podeEnviar(r, nome, aceito) {
+  return r.itens.length > 0 && r.faltam === 0 && String(nome || '').trim().length >= 2 && aceito === true;
+}
+// pesquisa de satisfacao (NPS 0 a 10), so depois da entrega (retrato.pesquisa) e uma vez por OS
+function notaValida(n) { return Number.isInteger(n) && n >= 0 && n <= 10; }
+function podeAvaliar(retrato, nps) { return !!(retrato && retrato.pesquisa === true && nps && nps.ok === true && nps.ja !== true); }
+function rotuloNota(n) { return n === 0 ? 'Nada provável' : (n === 10 ? 'Muito provável' : ''); }
+// ==== fim do link ====
+
+(() => {
+  const SUPABASE = 'https://ysoiqefnkjtessyhwzug.supabase.co', CHAVE = 'sb_publishable_01273TSKNqVnSbDioqcJZA_yxmcH8lR';
+  const $ = id => document.getElementById(id);
+  const codigo = lerCodigo(location.hash);
+  const st = { dados: null, escolhas: {}, nome: '', comentario: '', aceito: false, enviando: false, aviso: null,
+               nps: null, nota: null, npsComentario: '', npsEnviando: false, npsAviso: null };
+
+  async function rpc(funcao, corpo) {
+    const r = await fetch(`${SUPABASE}/rest/v1/rpc/${funcao}`, { method: 'POST', cache: 'no-store',
+      headers: { apikey: CHAVE, Authorization: `Bearer ${CHAVE}`, 'Content-Type': 'application/json' }, body: JSON.stringify(corpo) });
+    if (!r.ok) throw new Error('nuvem');
+    return r.json();
+  }
+
+  function erroGeral(texto) {
+    $('oficina').textContent = 'Não foi possível abrir';
+    $('sub').textContent = '';
+    $('conteudo').innerHTML = `<div class="cartao"><p>${esc(texto)}</p></div>`;
+  }
+
+  function cartaoAndamento(t) {
+    if (!t.mostra_acompanhamento) return '';
+    const o = t.os || {};
+    const passos = Array.isArray(o.passos) ? o.passos : [];
+    const tempo = Array.isArray(t.linha_do_tempo) ? t.linha_do_tempo : [];
+    return `<div class="cartao"><h2>Andamento</h2>
+      <p class="etapa">${esc(o.etapa || o.situacao || '')}</p>
+      ${o.previsao ? `<p>Previsão de entrega: <strong>${esc(dataHora(o.previsao))}</strong></p>` : ''}
+      ${passos.length && !o.cancelada ? `<ol class="passos">${passos.map((p, n) => `<li class="${n <= o.passo ? 'feito' : ''}${n === o.passo ? ' atual' : ''}">${esc(p)}</li>`).join('')}</ol>` : ''}
+      ${tempo.length ? `<ul class="tempo">${tempo.slice().reverse().map(l => `<li><span>${esc(l.texto)}</span><span class="fraco">${esc(dataHora(l.quando))}</span></li>`).join('')}</ul>` : ''}
+    </div>`;
+  }
+
+  function linhaItem(i, respondidos, aberto) {
+    const ja = respondidos[String(i.id)];
+    let estado = '', botoes = '';
+    if (i.aprovado === true) estado = '<div class="estado sim">Aprovado</div>';
+    else if (i.aprovado === false) estado = '<div class="estado nao">Recusado</div>';
+    else if (ja) estado = `<div class="estado ${ja.aprovado ? 'sim' : 'nao'}">Você ${ja.aprovado ? 'aprovou' : 'recusou'} em ${esc(dataHora(ja.em))}. A oficina está registrando.</div>`;
+    else if (aberto) {
+      const e = st.escolhas[String(i.id)];
+      botoes = `<div class="escolha"><button type="button" class="sim" data-item="${esc(i.id)}" data-valor="1" aria-pressed="${e === true}">Aprovar</button>
+        <button type="button" class="nao" data-item="${esc(i.id)}" data-valor="0" aria-pressed="${e === false}">Recusar</button></div>`;
+    } else estado = '<div class="estado espera">Aguardando resposta</div>';
+    const qtd = Number(i.quantidade);
+    return `<div class="item"><div class="linha"><span>${esc(i.descricao)}${qtd && qtd !== 1 ? ` <span class="fraco">× ${esc(String(qtd).replace('.', ','))}</span>` : ''}</span><span class="valor">${esc(dinheiro(i.valor_centavos))}</span></div>${estado}${botoes}</div>`;
+  }
+
+  function cartaoOrcamento(t, respondidos) {
+    if (!t.mostra_orcamento) return '';
+    const itens = Array.isArray(t.itens) ? t.itens : [];
+    if (!itens.length) return '<div class="cartao"><h2>Orçamento</h2><p class="fraco">A oficina ainda não lançou os itens do orçamento. Volte a este link mais tarde.</p></div>';
+    const abertos = pendentes(t, respondidos);
+    const r = resumo(t, respondidos, st.escolhas);
+    const tot = t.totais || {};
+    const fotos = (Array.isArray(t.fotos) ? t.fotos : []).filter(f => typeof f === 'string' && f.startsWith('data:image/')).slice(0, 12);
+    const formulario = abertos.length ? `
+      <button type="button" class="largo" id="aprovar-todos">Aprovar todos os ${abertos.length} itens</button>
+      <div class="totais"><div><span>Você aprovou até agora</span><strong>${esc(dinheiro(r.total_centavos))}</strong></div>
+        <div class="fraco"><span>${r.aprovados} aprovado(s), ${r.recusados} recusado(s)</span><span>${r.faltam ? `falta(m) ${r.faltam}` : 'tudo respondido'}</span></div></div>
+      <label for="nome">Seu nome completo</label><input type="text" id="nome" maxlength="80" autocomplete="name" value="${esc(st.nome)}">
+      <label for="comentario">Comentário para a oficina (opcional)</label><textarea id="comentario" rows="3" maxlength="500">${esc(st.comentario)}</textarea>
+      <label class="aceite"><input type="checkbox" id="aceito"${st.aceito ? ' checked' : ''}><span id="texto-aceite">${esc(t.texto_aceite || '')}</span></label>
+      <div id="aviso-envio"></div>
+      <button type="button" class="principal" id="enviar"${podeEnviar(r, st.nome, st.aceito) && !st.enviando ? '' : ' disabled'}>${st.enviando ? 'Enviando…' : 'Enviar resposta'}</button>
+      <p class="fraco" style="margin-top:8px">Ao enviar, ficam registrados a data, a hora, o seu nome, o endereço de internet (IP) e o navegador deste aparelho, como comprovante da sua autorização.</p>` : '';
+    return `<div class="cartao"><h2>Orçamento</h2>
+      ${t.observacao ? `<p>${esc(t.observacao)}</p>` : ''}
+      ${itens.map(i => linhaItem(i, respondidos, t.pode_responder)).join('')}
+      <div class="totais">${tot.desconto_centavos ? `<div><span>Desconto</span><span>- ${esc(dinheiro(tot.desconto_centavos))}</span></div>` : ''}
+        <div class="forte"><span>Total${tot.pendentes ? ' (aprovados e aguardando)' : ''}</span><span>${esc(dinheiro(tot.total_centavos))}</span></div>
+        ${tot.recusados_centavos ? `<div class="fraco"><span>Itens recusados (fora do total)</span><span>${esc(dinheiro(tot.recusados_centavos))}</span></div>` : ''}</div>
+      ${fotos.length ? `<h2 style="margin-top:14px">Fotos</h2><div class="fotos">${fotos.map(f => `<img alt="Foto do veículo" src="${esc(f)}">`).join('')}</div>` : ''}
+      ${formulario}</div>`;
+  }
+
+  function cartaoPesquisa(t) {
+    if (!t.pesquisa || !st.nps || st.nps.ok !== true) return '';   // sem o SQL na nuvem (ok ausente) a pesquisa nao aparece
+    const nome = (t.oficina && t.oficina.nome) || 'oficina';
+    const aviso = st.npsAviso ? `<div class="aviso ${esc(st.npsAviso.tipo)}" role="status">${esc(st.npsAviso.texto)}</div>` : '';
+    if (st.nps.ja === true) return `<div class="cartao" id="pesquisa"><h2>Sua opinião</h2>${aviso || '<div class="aviso ok" role="status">Obrigado pela sua resposta!</div>'}</div>`;
+    const botoes = Array.from({ length: 11 }, (_, n) =>
+      `<button type="button" data-nota="${n}" aria-pressed="${st.nota === n}" aria-label="Nota ${n}${rotuloNota(n) ? `, ${rotuloNota(n)}` : ''}">${n}</button>`).join('');
+    return `<div class="cartao" id="pesquisa"><h2>De 0 a 10, quanto você recomendaria a ${esc(nome)}?</h2>
+      <fieldset class="notas" aria-label="Nota de 0 a 10">${botoes}</fieldset>
+      <div class="extremos"><span>0 = nada provável</span><span>10 = muito provável</span></div>
+      <label for="nps-comentario">Quer contar o motivo? (opcional)</label>
+      <textarea id="nps-comentario" rows="3" maxlength="500">${esc(st.npsComentario)}</textarea>
+      ${aviso}
+      <button type="button" class="principal" id="nps-enviar" style="margin-top:10px"${notaValida(st.nota) && !st.npsEnviando ? '' : ' disabled'}>${st.npsEnviando ? 'Enviando…' : 'Enviar minha opinião'}</button>
+      <p class="fraco" style="margin-top:8px">Só a nota e o comentário são enviados. Uma resposta por ordem de serviço.</p></div>`;
+  }
+
+  function pintar() {
+    const d = st.dados, t = d.retrato || {};
+    const v = t.veiculo || {}, o = t.os || {}, of = t.oficina || {};
+    document.title = `OS ${o.numero || ''} · ${of.nome || 'Oficina'}`;
+    $('oficina').textContent = of.nome || 'Oficina';
+    $('sub').textContent = [`OS ${o.numero || ''}`, v.placa, [v.marca, v.modelo].filter(Boolean).join(' '), v.ano].filter(Boolean).join(' · ');
+    $('contato').innerHTML = of.contato ? `<p><a href="https://wa.me/${esc(of.contato)}" rel="noopener noreferrer">Falar com a oficina pelo WhatsApp</a></p>` : '';
+    const aviso = st.aviso ? `<div class="aviso ${esc(st.aviso.tipo)}" role="status">${esc(st.aviso.texto)}</div>` : '';
+    const ola = t.cliente ? `<p>Olá, ${esc(t.cliente)}.</p>` : '';
+    $('conteudo').innerHTML = `${ola}${aviso}${cartaoPesquisa(t)}${cartaoOrcamento(t, d.respondidos || {})}${cartaoAndamento(t)}
+      <p class="fraco">Atualizado em ${esc(dataHora(d.publicado_em && new Date(d.publicado_em).toLocaleString('sv-SE')))}. Este link vale até ${esc(dataHora(d.expira_em && new Date(d.expira_em).toLocaleString('sv-SE')))}.</p>`;
+  }
+
+  async function carregar(silencioso) {
+    if (!codigo) { erroGeral(motivoTexto('invalido')); return; }
+    let d;
+    try { d = await rpc('os_link_ver', { p_token: codigo }); }
+    catch (e) { if (!silencioso || !st.dados) erroGeral('Sem conexão agora. Confira a internet e abra o link de novo.'); return; }
+    if (!d || !d.ok) { erroGeral(motivoTexto(d && d.motivo)); st.dados = null; return; }
+    // enquanto a pessoa preenche a resposta, a tela so e trocada se o orcamento mudou de verdade
+    const mexendo = st.dados && (Object.keys(st.escolhas).length || st.nome || st.comentario || st.nota !== null || st.npsComentario);
+    if (silencioso && mexendo && st.dados.retrato_hash === d.retrato_hash) return;
+    if (st.dados && st.dados.retrato_hash !== d.retrato_hash && Object.keys(st.escolhas).length) {
+      st.escolhas = {}; st.aceito = false; st.aviso = { tipo: 'erro', texto: motivoTexto('mudou') };
+    }
+    st.dados = d;
+    // pesquisa de satisfacao: pergunta uma vez se esta OS ja foi avaliada (falhou ou nuvem sem o SQL: a pesquisa some)
+    if (d.retrato && d.retrato.pesquisa === true && (!st.nps || st.nps.ok !== true || st.nps.ja !== true)) {
+      try { st.nps = await rpc('os_link_nps_ver', { p_token: codigo }); } catch (e) { st.nps = null; }
+    }
+    pintar();
+  }
+
+  async function enviarNps() {
+    if (!notaValida(st.nota) || st.npsEnviando || !podeAvaliar(st.dados && st.dados.retrato, st.nps)) return;
+    st.npsEnviando = true; st.npsAviso = null; pintar();
+    let r;
+    try { r = await rpc('os_link_nps_responder', { p_token: codigo, p_nota: st.nota, p_comentario: st.npsComentario.trim() || null }); }
+    catch (e) { r = null; }
+    st.npsEnviando = false;
+    if (!r) { st.npsAviso = { tipo: 'erro', texto: 'Sem conexão: a sua opinião NÃO foi enviada. Tente de novo.' }; pintar(); return; }
+    if (r.ok || r.motivo === 'ja_respondeu') {
+      st.nps = { ok: true, ja: true }; st.nota = null; st.npsComentario = '';
+      st.npsAviso = r.ok ? { tipo: 'ok', texto: 'Obrigado pela sua opinião! Ela já chegou à oficina.' } : null;
+    } else st.npsAviso = { tipo: 'erro', texto: motivoTexto(r.motivo) };
+    pintar();
+  }
+
+  async function enviar() {
+    const d = st.dados;
+    const r = resumo(d.retrato, d.respondidos || {}, st.escolhas);
+    if (!podeEnviar(r, st.nome, st.aceito) || st.enviando) return;
+    st.enviando = true; st.aviso = null; pintar();
+    let resposta;
+    try {
+      resposta = await rpc('os_link_responder', { p_token: codigo, p_retrato_hash: d.retrato_hash, p_itens: r.itens,
+        p_nome: st.nome.trim(), p_comentario: st.comentario.trim() || null, p_aceito: true });
+    } catch (e) { resposta = null; }
+    st.enviando = false;
+    if (!resposta) { st.aviso = { tipo: 'erro', texto: 'Sem conexão: a resposta NÃO foi enviada. Tente de novo.' }; pintar(); return; }
+    if (!resposta.ok) {
+      st.aviso = { tipo: 'erro', texto: motivoTexto(resposta.motivo) };
+      if (resposta.motivo === 'mudou') { st.escolhas = {}; st.aceito = false; st.dados = null; await carregar(false); st.aviso = { tipo: 'erro', texto: motivoTexto('mudou') }; }
+      if (st.dados) pintar();
+      return;
+    }
+    st.escolhas = {}; st.comentario = ''; st.aceito = false;
+    st.aviso = { tipo: 'ok', texto: `Resposta enviada em ${dataHora(new Date(resposta.em).toLocaleString('sv-SE'))}. Protocolo ${resposta.id}. A oficina já foi avisada.` };
+    st.dados = null;
+    await carregar(false);
+  }
+
+  const conteudo = $('conteudo');
+  conteudo.addEventListener('click', ev => {
+    const b = ev.target.closest('button');
+    if (!b || !st.dados) return;
+    if (b.dataset.item) { st.escolhas[b.dataset.item] = b.dataset.valor === '1'; st.aviso = null; pintar(); return; }
+    if (b.id === 'aprovar-todos') { for (const i of pendentes(st.dados.retrato, st.dados.respondidos || {})) st.escolhas[String(i.id)] = true; st.aviso = null; pintar(); return; }
+    if (b.dataset.nota !== undefined) { st.nota = Number(b.dataset.nota); st.npsAviso = null; pintar(); return; }
+    if (b.id === 'nps-enviar') { enviarNps(); return; }
+    if (b.id === 'enviar') enviar();
+  });
+  const botaoEnviar = () => {
+    const b = $('enviar');
+    if (b && st.dados) b.disabled = !podeEnviar(resumo(st.dados.retrato, st.dados.respondidos || {}, st.escolhas), st.nome, st.aceito) || st.enviando;
+  };
+  conteudo.addEventListener('input', ev => {
+    if (ev.target.id === 'nps-comentario') st.npsComentario = ev.target.value;
+    else if (ev.target.id === 'nome') st.nome = ev.target.value;
+    else if (ev.target.id === 'comentario') st.comentario = ev.target.value;
+    else if (ev.target.id === 'aceito') st.aceito = ev.target.checked;
+    botaoEnviar();
+  });
+
+  carregar(false);
+  // o andamento se atualiza sozinho a cada minuto, so com a pagina na frente
+  setInterval(() => { if (document.visibilityState === 'visible' && st.dados && !st.enviando) carregar(true); }, 60000);
+  window.addEventListener('hashchange', () => location.reload());
+})();
+</script>
+</body>
+</html>
