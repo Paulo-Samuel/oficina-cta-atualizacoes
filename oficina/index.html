@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; connect-src https://ysoiqefnkjtessyhwzug.supabase.co; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; connect-src https://ysoiqefnkjtessyhwzug.supabase.co; script-src 'sha256-asyTLrlz/yhsVMONM/gVCkgfztL2cdGt4arwh7QweMs='; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
 <meta name="theme-color" content="#0c1018">
 <title>Go Tech · Oficina no celular</title>
 <!--
@@ -24,17 +24,23 @@
 -->
 <style>
   /* paleta "bancada" (a mesma do patio e do painel do programa): papel e tinta, ambar so no botao principal */
-  :root { --bg: #f3f0e8; --card: #fff; --card-2: #f8f6f0; --texto: #161c28; --apagado: #4d5566; --borda: #dcd7ca; --borda-forte: #bdb7a8;
+  :root { --bg: #f3f0e8; --card: #fff; --card-2: #f8f6f0; --texto: #161c28; --apagado: #4d5566; --borda: #dcd7ca; --borda-forte: #bdb7a8; --campo-borda: #8a8373;
     --cor: #161c28; --ambar: #ffb21e; --tinta: #0e1420; --ok: #23744c; --ok-dim: #e9f5ed; --alerta: #946119; --alerta-dim: #fff4dd;
     --ruim: #bd423d; --ruim-dim: #fff0ee; --topo: #0c1018; --topo-linha: #2a3242; --topo-fraco: #b4bccb;
+    --st-cinza: #4a505c; --st-cinza-fundo: #ecebe6; --st-azul: #1f4f9c; --st-azul-fundo: #e5edfa;
+    --st-ambar: #8a5300; --st-ambar-fundo: #fdf0d5; --st-verde: #1d6b44; --st-verde-fundo: #e3f3e8; --st-vermelho: #b02f29; --st-vermelho-fundo: #fde8e6;
     --placa-fundo: #fff; --placa-borda: #1d2533; --placa-faixa: #2457e6;
     --titulo: "Barlow Condensed", "Bahnschrift Condensed", "Avenir Next Condensed", "Roboto Condensed", "sans-serif-condensed", "Arial Narrow", "Segoe UI", system-ui, sans-serif;
     --letra: "Barlow", "Segoe UI", system-ui, -apple-system, Roboto, sans-serif; color-scheme: light; }
-  :root[data-tema="escuro"] { --bg: #0c1018; --card: #161c28; --card-2: #1c2331; --texto: #eef1f7; --apagado: #b4bccb; --borda: #2a3242; --borda-forte: #3d4759;
+  :root[data-tema="escuro"] { --bg: #0c1018; --card: #161c28; --card-2: #1c2331; --texto: #eef1f7; --apagado: #b4bccb; --borda: #2a3242; --borda-forte: #3d4759; --campo-borda: #6b7690;
     --cor: #ffb21e; --ok: #98d7ad; --ok-dim: #243e2e; --alerta: #e9c37b; --alerta-dim: #3b3321; --ruim: #f29c92; --ruim-dim: #412b29;
+    --st-cinza: #c4c9d4; --st-cinza-fundo: #262d3b; --st-azul: #a3c4ff; --st-azul-fundo: #1c2a44;
+    --st-ambar: #f2c36b; --st-ambar-fundo: #3a2f17; --st-verde: #8fd6a7; --st-verde-fundo: #1c3a29; --st-vermelho: #ffa69c; --st-vermelho-fundo: #4a2321;
     --topo: #080b11; --placa-fundo: #f3f5f9; --placa-borda: #000; color-scheme: dark; }
   @media (prefers-color-scheme: dark) { :root[data-tema="auto"] { --bg: #0c1018; --card: #161c28; --card-2: #1c2331; --texto: #eef1f7; --apagado: #b4bccb;
-    --borda: #2a3242; --borda-forte: #3d4759; --cor: #ffb21e; --ok: #98d7ad; --ok-dim: #243e2e; --alerta: #e9c37b; --alerta-dim: #3b3321;
+    --borda: #2a3242; --borda-forte: #3d4759; --campo-borda: #6b7690; --cor: #ffb21e; --ok: #98d7ad; --ok-dim: #243e2e; --alerta: #e9c37b; --alerta-dim: #3b3321;
+    --st-cinza: #c4c9d4; --st-cinza-fundo: #262d3b; --st-azul: #a3c4ff; --st-azul-fundo: #1c2a44;
+    --st-ambar: #f2c36b; --st-ambar-fundo: #3a2f17; --st-verde: #8fd6a7; --st-verde-fundo: #1c3a29; --st-vermelho: #ffa69c; --st-vermelho-fundo: #4a2321;
     --ruim: #f29c92; --ruim-dim: #412b29; --topo: #080b11; --placa-fundo: #f3f5f9; --placa-borda: #000; color-scheme: dark; } }
   * { box-sizing: border-box; }
   [hidden] { display: none !important; }
@@ -53,18 +59,21 @@
   h2 { margin: 18px 0 8px; font: 700 19px/1.2 var(--titulo); text-transform: uppercase; letter-spacing: .02em; }
   h2:first-child { margin-top: 4px; }
   .apagado { color: var(--apagado); font-size: 14px; }
-  .aviso { margin: 8px 0; padding: 8px 12px; border-left: 4px solid var(--alerta); border-radius: 3px; background: var(--alerta-dim); color: var(--alerta); font-size: 14px; }
-  .aviso.ruim { border-left-color: var(--ruim); background: var(--ruim-dim); color: var(--ruim); }
-  .aviso.ok { border-left-color: var(--ok); background: var(--ok-dim); color: var(--ok); }
+  .aviso { margin: 8px 0; padding: 8px 12px; border: 1px solid var(--alerta); border-radius: 3px; background: var(--alerta-dim); color: var(--alerta); font-size: 14px; }
+  .aviso.ruim { border-color: var(--ruim); background: var(--ruim-dim); color: var(--ruim); }
+  .aviso.ok { border-color: var(--ok); background: var(--ok-dim); color: var(--ok); }
+  .conferir { margin: 0 0 12px; border-radius: 8px; }
+  .conferir ul { display: flex; flex-wrap: wrap; gap: 6px 12px; padding: 0; margin: 8px 0; list-style: none; color: var(--texto); }
+  .conferir li { min-width: 0; overflow-wrap: anywhere; }
   .grade { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
-  .numero { padding: 10px 12px; background: var(--card); border: 1px solid var(--borda); border-radius: 4px; min-width: 0; }
+  .numero { padding: 10px 12px; background: var(--card); border: 1px solid var(--borda); border-radius: 8px; min-width: 0; }
   .numero .rot { font-size: 13px; color: var(--apagado); }
   .numero .val { font: 700 24px/1.15 var(--titulo); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
   .numero .det { font-size: 12px; color: var(--apagado); }
   .numero.ruim .val { color: var(--ruim); }
   .numero.alerta .val { color: var(--alerta); }
   .lista { display: grid; gap: 8px; }
-  .linha { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; padding: 10px 12px; background: var(--card); border: 1px solid var(--borda); border-radius: 4px; min-width: 0; }
+  .linha { display: flex; justify-content: space-between; align-items: baseline; gap: 10px; padding: 10px 12px; background: var(--card); border: 1px solid var(--borda); border-radius: 8px; min-width: 0; }
   .linha > div { min-width: 0; overflow-wrap: anywhere; }
   .linha .valor { flex: 0 0 auto; font-weight: 700; font-variant-numeric: tabular-nums; }
   .selo { display: inline-block; padding: 1px 7px; border-radius: 3px; font-size: 12px; font-weight: 700; background: var(--alerta-dim); color: var(--alerta); }
@@ -75,12 +84,12 @@
   details.etapa { background: var(--card); border: 1px solid var(--borda); border-radius: 4px; }
   details.etapa summary { display: flex; justify-content: space-between; padding: 10px 12px; cursor: pointer; font-weight: 650; }
   details.etapa .lista { padding: 0 8px 8px; }
-  .os { padding: 12px; background: var(--card); border: 1px solid var(--borda); border-left: 4px solid var(--ambar); border-radius: 4px; display: grid; gap: 10px; min-width: 0; }
+  .os { padding: 12px; background: var(--card); border: 1px solid var(--borda-forte); border-radius: 8px; display: grid; gap: 10px; min-width: 0; }
   .os-topo { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
   .os-topo .modelo { font-weight: 650; min-width: 0; overflow-wrap: anywhere; }
   .campo { display: grid; gap: 4px; }
   .campo label { font-size: 13px; color: var(--apagado); }
-  select, textarea, input[type=text], input[type=password] { width: 100%; min-height: 44px; padding: 8px 10px; border: 1px solid var(--borda-forte); border-radius: 4px; background: var(--card); }
+  select, textarea, input[type=text], input[type=password] { width: 100%; min-height: 44px; padding: 8px 10px; border: 1px solid var(--campo-borda); border-radius: 8px; background: var(--card); }
   textarea { min-height: 70px; resize: vertical; }
   .itens { display: grid; gap: 4px; margin: 0; padding: 0; list-style: none; }
   .itens label { display: flex; align-items: flex-start; gap: 10px; min-height: 44px; padding: 8px 10px; border: 1px solid var(--borda); border-radius: 4px; background: var(--card-2); cursor: pointer; }
@@ -88,16 +97,16 @@
   .itens .recusado { opacity: .6; text-decoration: line-through; cursor: default; }
   .itens .tipo { font-size: 12px; color: var(--apagado); }
   .texto-os { white-space: pre-wrap; font-size: 14px; padding: 8px 10px; border-radius: 4px; background: var(--card-2); border: 1px solid var(--borda); overflow-wrap: anywhere; }
-  .botao { min-height: 44px; padding: 8px 16px; border: 1px solid var(--texto); border-radius: 4px; background: var(--texto); color: var(--bg); font-weight: 700; cursor: pointer; }
+  .botao { min-height: 44px; padding: 8px 16px; border: 1px solid var(--texto); border-radius: 8px; background: var(--texto); color: var(--bg); font-weight: 700; cursor: pointer; }
   .botao.principal { background: var(--ambar); border-color: var(--ambar); color: #111; }
   .botao.leve { background: transparent; color: var(--texto); border-color: var(--borda-forte); }
   .botao:disabled { opacity: .5; cursor: default; }
-  .obs { font-size: 14px; padding: 6px 10px; border-left: 3px solid var(--borda-forte); }
+  .obs { font-size: 14px; padding: 6px 10px; border: 1px solid var(--borda-forte); border-radius: 5px; }
   .estado { font-size: 13px; color: var(--apagado); min-height: 1.2em; }
   .estado.ruim { color: var(--ruim); }
   .estado.ok { color: var(--ok); }
   #tela-entrada { max-width: 420px; margin: 24px auto; padding: 0 16px; }
-  #tela-entrada form { display: grid; gap: 12px; padding: 16px; background: var(--card); border: 1px solid var(--borda); border-radius: 6px; }
+  #tela-entrada form { display: grid; gap: 12px; padding: 16px; background: var(--card); border: 1px solid var(--borda); border-radius: 8px; }
   .marca { display: flex; align-items: center; gap: 8px; font-size: 14px; }
   .marca input { width: 20px; height: 20px; }
   .rodape { margin-top: 24px; text-align: center; }
@@ -105,6 +114,7 @@
 </head>
 <body>
 <header>
+  <svg style="width:22px;height:24px;color:var(--ambar);flex:0 0 auto" viewBox="9 7 47 50" aria-hidden="true"><path fill="currentColor" d="M40 23V20A13 13 0 0 0 27 7H22A13 13 0 0 0 9 20V44A13 13 0 0 0 22 57H27A13 13 0 0 0 40 44V38H44V43.5L56 33L44 22.5V28H22V38H30V44A3 3 0 0 1 27 47H22A3 3 0 0 1 19 44V20A3 3 0 0 1 22 17H27A3 3 0 0 1 30 20V23Z"/></svg>
   <h1>Go Tech</h1>
   <span class="oficina" id="oficina"></span>
   <button class="icone" id="tema" type="button">Tema</button>
@@ -191,8 +201,11 @@
     ];
   }
   // o patio do dono: OS em andamento agrupadas por etapa, na ordem do programa
+  function abertasDoPatio(d) {
+    return Array.isArray(d && d.os) ? d.os.filter(o => o && ['aberta', 'em_execucao'].includes(o.status)) : [];
+  }
   function patioPorEtapa(d) {
-    const os = Array.isArray(d && d.os) ? d.os.filter(o => o && ['aberta', 'em_execucao'].includes(o.status)) : [];
+    const os = abertasDoPatio(d).filter(o => o.conferir_situacao !== true);
     const grupos = new Map(ETAPAS.map(e => [e, []]));
     for (const o of os) grupos.get(ETAPAS.includes(o.etapa) ? o.etapa : ETAPAS[0]).push(o);
     const rotulos = (d && d.rotulos && typeof d.rotulos === 'object') ? d.rotulos : {};
@@ -415,7 +428,12 @@
   function desenharPatio(d) {
     const grupos = patioPorEtapa(d), agora = Date.now();
     const total = grupos.reduce((s, g) => s + g.os.length, 0);
-    $('#v-patio').innerHTML = `<h2>No pátio · ${total}</h2>` + (grupos.length ? grupos.map(g => `<details class="etapa" open><summary><span>${esc(g.rotulo)}</span><span>${g.os.length}</span></summary><div class="lista">${g.os.map(o => `<div class="linha"><div><span class="placa">${esc(o.placa || '—')}</span> ${esc(o.modelo || '')}<div class="apagado">OS ${esc(o.numero ?? '?')}${o.mecanico ? ' · ' + esc(o.mecanico) : ''}${o.cliente ? ' · ' + esc(o.cliente) : ''}</div></div><span class="apagado">${esc(tempoDesde(o.data_entrada || o.aberta_em, agora))}</span></div>`).join('')}</div></details>`).join('<div style="height:8px"></div>')
+    const conferir = abertasDoPatio(d).filter(o => o.conferir_situacao === true);
+    const aviso = conferir.length ? `<section class="aviso conferir" aria-label="Conferir situação" aria-live="polite">
+      <strong>Conferir situação · ${conferir.length}</strong>
+      <ul>${conferir.map(o => `<li><span class="placa">${esc(o.placa || '—')}</span> · OS ${esc(o.numero ?? '?')}</li>`).join('')}</ul>
+      Há outra OS finalizada com o mesmo número e placa. Confira em “Diferenças entre os PCs” antes da entrega.</section>` : '';
+    $('#v-patio').innerHTML = `<h2>No pátio · ${total}</h2>` + aviso + (grupos.length ? grupos.map(g => `<details class="etapa" open><summary><span>${esc(g.rotulo)}</span><span>${g.os.length}</span></summary><div class="lista">${g.os.map(o => `<div class="linha"><div><span class="placa">${esc(o.placa || '—')}</span> ${esc(o.modelo || '')}<div class="apagado">OS ${esc(o.numero ?? '?')}${o.mecanico ? ' · ' + esc(o.mecanico) : ''}${o.cliente ? ' · ' + esc(o.cliente) : ''}</div></div><span class="apagado">${esc(tempoDesde(o.data_entrada || o.aberta_em, agora))}</span></div>`).join('')}</div></details>`).join('<div style="height:8px"></div>')
       : '<p class="apagado">Nenhum carro em andamento.</p>');
   }
 
