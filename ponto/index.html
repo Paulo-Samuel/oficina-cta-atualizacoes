@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; connect-src https://ysoiqefnkjtessyhwzug.supabase.co; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; connect-src https://ysoiqefnkjtessyhwzug.supabase.co; script-src 'sha256-eObv+ECa9vCGNISnPcrNqPUzKC1JADFtknJC0eGdo10='; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
 <meta name="theme-color" content="#0c1018">
 <title>Go Tech · Ponto</title>
 <!--
@@ -21,6 +21,15 @@
     local, raio, precisão do GPS, intervalo e limite do dia, com a hora do servidor.
   - O link trava no primeiro celular (decisão D7): a página cria um código aleatório do aparelho (localStorage) e
     manda junto; o servidor guarda só o hash dele. Trocou de celular: o administrador libera no programa.
+  - Endereço oficial no domínio (16/12/2026): https://gotech.app.br/ponto/ serve ESTA página (site-gotech/ponto/, com
+    cabeçalhos próprios no _headers que liberam a localização só para ela). O pedido de localização mostra o domínio
+    e a permissão fica guardada para ele. A cópia antiga no GitHub Pages virou PONTE: aberta lá (atalho ou histórico
+    do celular), ela leva o link e o código do aparelho guardados neste celular para o domínio, depois do # (que não
+    vai a servidor nenhum), e o domínio adota esse código só se ainda não tiver um. Assim ninguém precisa pedir
+    "Liberar outro celular" por causa da mudança de endereço.
+  - Se a última batida mostrou que a oficina exige localização, o próximo toque já lê o GPS (o pedido de permissão
+    aparece colado ao toque) e manda tudo numa chamada só; se a oficina deixou de exigir, o servidor ignora as
+    coordenadas, devolve exigir_local = false e a página para de ler o GPS.
   - Na página vai só a chave PÚBLICA (anon). Nunca uma chave service_role.
 -->
 <style>
@@ -28,8 +37,10 @@
      ambar so no botao principal (letra escura). Verde, vermelho e amarelo do resultado sao os de estado do painel.
      Letras: Barlow Condensed nos titulos e Barlow no texto quando o celular tem; a pagina e um arquivo so e a CSP nao
      deixa carregar fonte, entao o normal e cair na letra condensada do proprio aparelho (--titulo). */
-  :root { color-scheme: dark; --fundo: #0c1018; --cartao: #161c28; --borda: #2a3242; --borda-forte: #3d4759; --texto: #eef1f7; --fraco: #b4bccb;
+  :root { color-scheme: dark; --fundo: #0c1018; --cartao: #161c28; --borda: #2a3242; --borda-forte: #3d4759; --campo-borda: #6b7690; --texto: #eef1f7; --fraco: #b4bccb;
           --ok: #98d7ad; --ok-fundo: #243e2e; --erro: #f29c92; --erro-fundo: #412b29; --aviso: #e9c37b; --aviso-fundo: #3b3321;
+          --st-cinza: #c4c9d4; --st-cinza-fundo: #262d3b; --st-azul: #a3c4ff; --st-azul-fundo: #1c2a44;
+          --st-ambar: #f2c36b; --st-ambar-fundo: #3a2f17; --st-verde: #8fd6a7; --st-verde-fundo: #1c3a29; --st-vermelho: #ffa69c; --st-vermelho-fundo: #4a2321;
           --ambar: #ffb21e; --ambar-claro: #ffc44d; --tinta: #0e1420;
           --titulo: "Barlow Condensed", "Bahnschrift Condensed", "Avenir Next Condensed", "Roboto Condensed", "sans-serif-condensed", "Arial Narrow", "Segoe UI", system-ui, sans-serif; }
   * { box-sizing: border-box; }
@@ -40,12 +51,12 @@
   main { max-width: 440px; margin: 0 auto; display: grid; gap: 16px; }
   h1 { font: 700 2rem/1.05 var(--titulo); letter-spacing: .01em; text-transform: uppercase; margin: 4px 0 4px; }
   .sub { color: var(--fraco); margin: 0; font-size: .95rem; }
-  .cartao { background: var(--cartao); border: 1px solid var(--borda); border-radius: 4px; padding: 16px; display: grid; gap: 12px; }
+  .cartao { background: var(--cartao); border: 1px solid var(--borda); border-radius: 8px; padding: 16px; display: grid; gap: 12px; }
   label { display: grid; gap: 6px; font-weight: 600; }
-  input { font: inherit; font-size: 1.6rem; letter-spacing: .4em; text-align: center; padding: 12px; border-radius: 3px;
-          border: 1px solid var(--borda-forte); background: var(--fundo); color: var(--texto); width: 100%; }
+  input { font: inherit; font-size: 1.6rem; letter-spacing: .4em; text-align: center; padding: 12px; border-radius: 8px;
+          border: 1px solid var(--campo-borda); background: var(--fundo); color: var(--texto); width: 100%; }
   input:focus-visible { outline: 3px solid var(--ambar); outline-offset: 1px; }
-  button { font: inherit; font-weight: 700; border: 0; border-radius: 3px; padding: 16px; cursor: pointer; width: 100%; }
+  button { font: inherit; font-weight: 700; border: 0; border-radius: 8px; padding: 16px; cursor: pointer; width: 100%; }
   button.principal { background: var(--ambar); color: var(--tinta); font: 700 1.5rem/1.15 var(--titulo); letter-spacing: .04em; text-transform: uppercase; }
   button.principal:hover:not(:disabled) { background: var(--ambar-claro); }
   button.secundario { background: transparent; color: var(--texto); border: 1px solid var(--borda-forte); }
@@ -62,7 +73,10 @@
 </head>
 <body>
 <main>
-  <header><h1>Ponto · <span id="nome">Go Tech</span></h1><p class="sub">A hora registrada é a do servidor.</p></header>
+  <header style="display:flex;align-items:center;gap:10px">
+    <svg style="width:26px;height:28px;color:var(--ambar);flex:0 0 auto" viewBox="9 7 47 50" aria-hidden="true"><path fill="currentColor" d="M40 23V20A13 13 0 0 0 27 7H22A13 13 0 0 0 9 20V44A13 13 0 0 0 22 57H27A13 13 0 0 0 40 44V38H44V43.5L56 33L44 22.5V28H22V38H30V44A3 3 0 0 1 27 47H22A3 3 0 0 1 19 44V20A3 3 0 0 1 22 17H27A3 3 0 0 1 30 20V23Z"/></svg>
+    <div><h1>Ponto · <span id="nome">Go Tech</span></h1><p class="sub">A hora registrada é a do servidor.</p></div>
+  </header>
 
   <section class="cartao" id="sem-link" hidden>
     <strong>Este celular não tem o link do ponto.</strong>
@@ -73,7 +87,7 @@
     <strong>Antes de usar</strong>
     <p class="fraco" id="aviso-texto">Fica guardada a hora de cada batida, para o controle de jornada. Se a oficina pedir,
       a localização só é lida na hora em que você toca em “Bater ponto”, uma única vez, para conferir se você está na oficina
-      (aí ficam também o lugar e a distância). Fora desse toque nada é acompanhado.</p>
+      (o lugar e a distância ficam guardados; fora do raio, a batida fica como inválida). Fora desse toque nada é acompanhado.</p>
     <button class="principal" type="button" id="entendi">Entendi</button>
   </section>
 
@@ -111,7 +125,7 @@ function mensagem(r) {
     case 'desligado': return { estado: 'aviso', texto: 'O ponto pelo celular está desligado na oficina. Fale com o administrador.' };
     case 'sem_local': return { estado: 'erro', texto: 'Não deu para saber onde o celular está. Ligue a localização e tente de novo.' };
     case 'precisao_ruim': return { estado: 'aviso', texto: `O GPS está impreciso agora (±${r.precisao_m} m; o máximo é ${r.maximo_m} m). Vá para perto de uma janela ou para fora e tente de novo.` };
-    case 'fora_do_raio': return { estado: 'erro', texto: `Você está a ${r.distancia_m} m da oficina (o limite é ${r.raio_m} m). Bata o ponto na oficina.` };
+    case 'fora_do_raio': return { estado: 'erro', texto: `Você está a ${r.distancia_m} m da oficina (o limite é ${r.raio_m} m).${r.registrada ? ` A batida${r.hora ? ` das ${r.hora}` : ''} ficou registrada como INVÁLIDA, com o lugar, e não conta hora.` : ''} Bata o ponto na oficina.` };
     case 'muito_cedo': return { estado: 'aviso', texto: `Você acabou de bater o ponto. Espere ${minutos(r.espere_s)} para bater de novo.` };
     case 'limite_dia': return { estado: 'aviso', texto: `Já são ${r.limite} batidas hoje, o máximo. Fale com o administrador se precisar corrigir.` };
     default: return { estado: 'erro', texto: 'Não deu para bater o ponto. Tente de novo.' };
@@ -128,23 +142,68 @@ function novoAparelho(bytes) { return Array.from(bytes, b => b.toString(16).padS
 function aparelhoValido(texto) { return /^[0-9a-f]{32}$/.test(String(texto || '')); }
 // a primeira chamada vai sem localizacao; so 'sem_local' (a oficina exige GPS) faz a pagina ler o GPS e tentar de novo
 function precisaLocal(r) { return !!r && typeof r === 'object' && r.ok === false && r.motivo === 'sem_local'; }
+// o que a resposta diz sobre exigir localizacao: true / false, ou null quando nao diz (PIN errado, link invalido...)
+function exigeLocal(r) { return r && typeof r === 'object' && typeof r.exigir_local === 'boolean' ? r.exigir_local : null; }
+// codigo do aparelho trazido pela ponte do endereco antigo: '#...&a=<32 hex>' ou null
+function lerAparelhoDoLink(hash) {
+  const m = /(?:^#|&)a=([0-9a-f]{32})(?:&|$)/.exec(String(hash || ''));
+  return m ? m[1] : null;
+}
+// endereco oficial do ponto (o mesmo de ponto.PAGINA_PADRAO no programa)
+const ENDERECO_OFICIAL = 'https://gotech.app.br/ponto/';
+// aberta na copia antiga (GitHub Pages): para onde levar o celular, com o link e o aparelho guardados; senao null
+function destinoPonte(host, token, aparelho) {
+  if (!/\.github\.io$/.test(String(host || ''))) return null;
+  const partes = [];
+  if (token) partes.push(`t=${token}`);
+  if (token && aparelhoValido(aparelho)) partes.push(`a=${aparelho}`);
+  return ENDERECO_OFICIAL + (partes.length ? `#${partes.join('&')}` : '');
+}
+// navegador de dentro de aplicativo (Instagram, Facebook, TikTok...): costuma nao dar a localizacao
+function navegadorDeApp(ua) { return /\b(FBAN|FBAV|FB_IAB|Instagram|Line\/|TikTok|musical_ly|Snapchat)\b/i.test(String(ua || '')); }
+// erro do GPS (codigo do GeolocationPositionError, ou 0 = o navegador nao tem GPS / pagina sem https) -> texto
+function textoErroGps(codigo, ua) {
+  const app = navegadorDeApp(ua) ? ' Se abriu o link dentro de um aplicativo, toque nos três pontinhos e escolha "Abrir no navegador" (Chrome ou Safari).' : '';
+  if (codigo === 1) return 'A localização foi negada para esta página. Libere em: cadeado (ou "aA") ao lado do endereço > Permissões > Localização > Permitir. No iPhone, confira também Ajustes > Privacidade > Serviços de Localização > Safari.' + app;
+  if (codigo === 3) return 'O GPS demorou demais para responder. Ligue a localização do celular, vá para perto de uma porta ou janela e toque de novo.' + app;
+  if (codigo === 2) return 'O celular não conseguiu achar a localização agora. Confira se a localização (GPS) está ligada e tente de novo.' + app;
+  return 'Este navegador não deu a localização. Abra o link no Chrome ou no Safari.' + app;
+}
 // ==== fim do ponto ====
 
 (() => {
   const SUPABASE = 'https://ysoiqefnkjtessyhwzug.supabase.co', CHAVE = 'sb_publishable_01273TSKNqVnSbDioqcJZA_yxmcH8lR';
   const CHAVE_TOKEN = 'gotech_ponto_link', CHAVE_AVISO = 'gotech_ponto_aviso', CHAVE_APARELHO = 'gotech_ponto_aparelho';
   const $ = id => document.getElementById(id);
+  const CHAVE_EXIGE = 'gotech_ponto_exige_local';
   let token = lerToken(location.hash);
+  const aparelhoDoLink = lerAparelhoDoLink(location.hash);
   try {
     if (token) localStorage.setItem(CHAVE_TOKEN, token); else token = localStorage.getItem(CHAVE_TOKEN);
   } catch (e) { /* navegador sem armazenamento: vale so nesta aba */ }
   if (location.hash) history.replaceState(null, '', location.pathname + location.search);
   let aparelho = null;
   try { aparelho = localStorage.getItem(CHAVE_APARELHO); } catch (e) { /* sem armazenamento */ }
+  // copia antiga no GitHub Pages: leva o link e o aparelho deste celular para o endereco do dominio e para aqui
+  const ponte = destinoPonte(location.hostname, token, aparelho);
+  if (ponte) { location.replace(ponte); return; }
+  // veio pela ponte: adota o aparelho de antes so se este endereco ainda nao tem um (o servidor ja conhece aquele)
+  if (!aparelhoValido(aparelho) && aparelhoDoLink) {
+    aparelho = aparelhoDoLink;
+    try { localStorage.setItem(CHAVE_APARELHO, aparelho); } catch (e) { /* vale so nesta aba */ }
+  }
   if (!aparelhoValido(aparelho)) {
     aparelho = novoAparelho(crypto.getRandomValues(new Uint8Array(16)));
     try { localStorage.setItem(CHAVE_APARELHO, aparelho); } catch (e) { /* vale so nesta aba */ }
   }
+  let exige = false;
+  try { exige = localStorage.getItem(CHAVE_EXIGE) === '1'; } catch (e) { /* sem armazenamento */ }
+  const lembrarExige = r => {
+    const v = exigeLocal(r);
+    if (v === null) return;
+    exige = v;
+    try { if (v) localStorage.setItem(CHAVE_EXIGE, '1'); else localStorage.removeItem(CHAVE_EXIGE); } catch (e) { /* ok */ }
+  };
 
   const mostrar = () => {
     $('sem-link').hidden = !!token;
@@ -168,30 +227,48 @@ function precisaLocal(r) { return !!r && typeof r === 'object' && r.ok === false
     return r.json();
   }
   const resultado = (m) => { const el = $('resultado'); el.hidden = false; el.dataset.estado = m.estado; el.textContent = m.texto; };
-  const posicao = () => new Promise((ok, falha) => {
-    if (!navigator.geolocation) { falha(new Error('sem GPS')); return; }
-    navigator.geolocation.getCurrentPosition(ok, falha, { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 });
+  const lerGps = opcoes => new Promise((ok, falha) => {
+    if (!navigator.geolocation || !window.isSecureContext) { falha({ code: 0 }); return; }
+    navigator.geolocation.getCurrentPosition(ok, falha, opcoes);
   });
+  // alta precisao primeiro; se o GPS nao responder (2 ou 3), uma segunda leitura pela rede (wi-fi/antena), que o
+  // servidor ainda confere contra a precisao maxima. Permissao negada (1) nao tenta de novo.
+  const posicao = async () => {
+    try { return await lerGps({ enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }); } catch (e) {
+      if (!e || (e.code !== 2 && e.code !== 3)) throw e;
+      resultado({ estado: 'aviso', texto: 'O GPS está demorando, tentando de novo…' });
+      return lerGps({ enableHighAccuracy: false, timeout: 15000, maximumAge: 30000 });
+    }
+  };
+  const erroGps = e => resultado({ estado: 'erro', texto: textoErroGps(e && typeof e.code === 'number' ? e.code : 0, navigator.userAgent) });
 
   $('botao-bater').addEventListener('click', async () => {
     const pin = $('pin').value.trim(), botao = $('botao-bater');
     if (!pinValido(pin)) { resultado({ estado: 'erro', texto: 'Digite o PIN de 6 números.' }); return; }
     botao.disabled = true;
-    // sem localizacao primeiro: com a localizacao desligada na oficina o GPS nem e pedido
     const bater = p => rpc('ponto_bater', { p_token: token, p_aparelho: aparelho, p_pin: pin, p_lat: p ? p.coords.latitude : null, p_lon: p ? p.coords.longitude : null, p_precisao: p ? p.coords.accuracy : null });
-    resultado({ estado: 'aviso', texto: 'Registrando…' });
     try {
-      let r = await bater(null);
-      if (precisaLocal(r)) {
+      let r, p = null, falhaGps = null;
+      if (exige) {
+        // a oficina exigiu localizacao da ultima vez: le o GPS ja no toque e manda tudo numa chamada so
         resultado({ estado: 'aviso', texto: 'Lendo a localização…' });
-        let p;
-        try { p = await posicao(); } catch (e) {
-          resultado({ estado: 'erro', texto: e && e.code === 1 ? 'A localização foi negada. Libere a localização para esta página nas configurações do navegador.' : 'Não deu para ler a localização. Ligue o GPS e tente de novo.' });
-          return;
-        }
+        try { p = await posicao(); } catch (e) { falhaGps = e; }
         resultado({ estado: 'aviso', texto: 'Registrando…' });
         r = await bater(p);
+      } else {
+        // sem localizacao primeiro: com a localizacao desligada na oficina o GPS nem e pedido
+        resultado({ estado: 'aviso', texto: 'Registrando…' });
+        r = await bater(null);
+        if (precisaLocal(r)) {
+          lembrarExige(r);
+          resultado({ estado: 'aviso', texto: 'Lendo a localização…' });
+          try { p = await posicao(); } catch (e) { erroGps(e); return; }
+          resultado({ estado: 'aviso', texto: 'Registrando…' });
+          r = await bater(p);
+        }
       }
+      lembrarExige(r);
+      if (precisaLocal(r) && falhaGps) { erroGps(falhaGps); return; }
       resultado(mensagem(r));
       if (r && r.nome) $('nome').textContent = r.nome;
       if (r && r.ok) { $('pin').value = ''; $('hoje').hidden = true; }
