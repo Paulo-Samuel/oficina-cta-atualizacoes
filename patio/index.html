@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; connect-src https://ysoiqefnkjtessyhwzug.supabase.co; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; connect-src https://ysoiqefnkjtessyhwzug.supabase.co; script-src 'sha256-LFGkIYSX8GdW3Xr4e3UVNbzu5b9kROd+8smHikUbHCQ='; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
 <meta name="theme-color" content="#0c1018">
 <title>Go Tech · Pátio</title>
 <!--
@@ -37,23 +37,29 @@
      ambar so no botao de entrar e num destaque por tela), escuro por padrao (TV). As cores de etapa e de estado nao mudaram.
      Letras: Barlow Condensed nos titulos e Barlow no texto quando o aparelho tem; a pagina e um arquivo so e a CSP nao
      deixa carregar fonte, entao o normal e cair na letra condensada do proprio aparelho (--titulo). */
-  :root { --bg: #f3f0e8; --card: #fff; --card-2: #f8f6f0; --texto: #161c28; --apagado: #4d5566; --borda: #dcd7ca; --borda-forte: #bdb7a8;
+  :root { --bg: #f3f0e8; --card: #fff; --card-2: #f8f6f0; --texto: #161c28; --apagado: #4d5566; --borda: #dcd7ca; --borda-forte: #bdb7a8; --campo-borda: #8a8373;
     --cor: #161c28; --ambar: #ffb21e; --ambar-claro: #ffc44d; --tinta: #0e1420;
     --ok: #23744c; --ok-dim: #e9f5ed; --alerta: #946119; --alerta-dim: #fff4dd; --ruim: #bd423d; --ruim-dim: #fff0ee;
+    --st-cinza: #4a505c; --st-cinza-fundo: #ecebe6; --st-azul: #1f4f9c; --st-azul-fundo: #e5edfa;
+    --st-ambar: #8a5300; --st-ambar-fundo: #fdf0d5; --st-verde: #1d6b44; --st-verde-fundo: #e3f3e8; --st-vermelho: #b02f29; --st-vermelho-fundo: #fde8e6;
     --topo: #0c1018; --topo-linha: #2a3242; --topo-fraco: #b4bccb; --placa-fundo: #fff; --placa-borda: #1d2533; --placa-faixa: #2457e6;
     --titulo: "Barlow Condensed", "Bahnschrift Condensed", "Avenir Next Condensed", "Roboto Condensed", "sans-serif-condensed", "Arial Narrow", "Segoe UI", system-ui, sans-serif;
     --letra: "Barlow", "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
     --pt-neutro: #5c5f63; --pt-neutro-dim: #efeeec; --pt-azul: #2558a8; --pt-azul-dim: #e8f0fc; --pt-roxo: #6a3fb0; --pt-roxo-dim: #f1ebfb;
     --pt-ciano: #0d6f69; --pt-ciano-dim: #e2f3f1; --pt-anil: #3d45a3; --pt-anil-dim: #ebecfa; --pt-rosa: #a3326a; --pt-rosa-dim: #fbe9f2;
     --pt-ardosia: #4a5870; --pt-ardosia-dim: #ebeff4; --pt-laranja: #ad4a12; --pt-laranja-dim: #fff0e4; color-scheme: light; }
-  :root[data-tema="escuro"] { --bg: #0c1018; --card: #161c28; --card-2: #1c2331; --texto: #eef1f7; --apagado: #b4bccb; --borda: #2a3242; --borda-forte: #3d4759;
+  :root[data-tema="escuro"] { --bg: #0c1018; --card: #161c28; --card-2: #1c2331; --texto: #eef1f7; --apagado: #b4bccb; --borda: #2a3242; --borda-forte: #3d4759; --campo-borda: #6b7690;
     --cor: #ffb21e; --ok: #98d7ad; --ok-dim: #243e2e; --alerta: #e9c37b; --alerta-dim: #3b3321; --ruim: #f29c92; --ruim-dim: #412b29;
+    --st-cinza: #c4c9d4; --st-cinza-fundo: #262d3b; --st-azul: #a3c4ff; --st-azul-fundo: #1c2a44;
+    --st-ambar: #f2c36b; --st-ambar-fundo: #3a2f17; --st-verde: #8fd6a7; --st-verde-fundo: #1c3a29; --st-vermelho: #ffa69c; --st-vermelho-fundo: #4a2321;
     --topo: #080b11; --placa-fundo: #f3f5f9; --placa-borda: #000;
     --pt-neutro: #c9c6c1; --pt-neutro-dim: #2f2f34; --pt-azul: #9cc0ff; --pt-azul-dim: #1f2b40; --pt-roxo: #c9a8ff; --pt-roxo-dim: #2c2440;
     --pt-ciano: #7fd6cc; --pt-ciano-dim: #1b3533; --pt-anil: #aab0ff; --pt-anil-dim: #252842; --pt-rosa: #f5a3c9; --pt-rosa-dim: #3d2232;
     --pt-ardosia: #b4c0d4; --pt-ardosia-dim: #283039; --pt-laranja: #f2a56f; --pt-laranja-dim: #422e23; color-scheme: dark; }
   @media (prefers-color-scheme: dark) { :root[data-tema="auto"] { --bg: #0c1018; --card: #161c28; --card-2: #1c2331; --texto: #eef1f7; --apagado: #b4bccb;
-    --borda: #2a3242; --borda-forte: #3d4759; --cor: #ffb21e; --ok: #98d7ad; --ok-dim: #243e2e; --alerta: #e9c37b; --alerta-dim: #3b3321;
+    --borda: #2a3242; --borda-forte: #3d4759; --campo-borda: #6b7690; --cor: #ffb21e; --ok: #98d7ad; --ok-dim: #243e2e; --alerta: #e9c37b; --alerta-dim: #3b3321;
+    --st-cinza: #c4c9d4; --st-cinza-fundo: #262d3b; --st-azul: #a3c4ff; --st-azul-fundo: #1c2a44;
+    --st-ambar: #f2c36b; --st-ambar-fundo: #3a2f17; --st-verde: #8fd6a7; --st-verde-fundo: #1c3a29; --st-vermelho: #ffa69c; --st-vermelho-fundo: #4a2321;
     --ruim: #f29c92; --ruim-dim: #412b29; --topo: #080b11; --placa-fundo: #f3f5f9; --placa-borda: #000;
     --pt-neutro: #c9c6c1; --pt-neutro-dim: #2f2f34; --pt-azul: #9cc0ff; --pt-azul-dim: #1f2b40; --pt-roxo: #c9a8ff; --pt-roxo-dim: #2c2440;
     --pt-ciano: #7fd6cc; --pt-ciano-dim: #1b3533; --pt-anil: #aab0ff; --pt-anil-dim: #252842; --pt-rosa: #f5a3c9; --pt-rosa-dim: #3d2232;
@@ -87,13 +93,20 @@
   main { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: .5rem; padding: .55rem .7rem .5rem; }
   .avisos { flex: 0 0 auto; display: grid; gap: .35rem; }
   .avisos:empty { display: none; }
-  .aviso { padding: .35rem .7rem; border-radius: 3px; border-left: 4px solid var(--alerta); font-size: .75rem; background: var(--alerta-dim); color: var(--alerta); }
-  .aviso.ruim { background: var(--ruim-dim); color: var(--ruim); border-left-color: var(--ruim); }
+  .aviso { padding: .35rem .7rem; border-radius: 3px; border: 1px solid var(--alerta); font-size: .75rem; background: var(--alerta-dim); color: var(--alerta); }
+  .aviso.ruim { background: var(--ruim-dim); color: var(--ruim); border-color: var(--ruim); }
+  .conferir { flex: 0 0 auto; display: flex; flex-wrap: wrap; align-items: center; gap: .4rem 1rem;
+    font-size: .9rem; border-left-width: 5px; }
+  .conferir strong { font-size: 1rem; }
+  .conferir ul { display: flex; flex-wrap: wrap; gap: .3rem 1rem; padding: 0; margin: 0; list-style: none;
+    max-height: 16vh; overflow: auto; min-width: 0; color: var(--texto); }
+  .conferir li { overflow-wrap: anywhere; }
+  .conferir .placa { font-size: 1.2rem; }
   /* o quadro: uma coluna por etapa; as que nao cabem descem para outra linha; letras pela largura da coluna (cqi) e pelo A-/A+ */
   .quadro { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(calc(max(140px, 7.3vw) * var(--e)), 1fr));
     grid-auto-rows: minmax(0, 1fr); align-items: stretch; gap: 10px; overflow: hidden; }
   .coluna { --c: var(--pt-neutro); --c-dim: var(--pt-neutro-dim); container-type: inline-size; min-width: 0; min-height: 0; display: flex; flex-direction: column;
-    background: var(--card-2); border: 1px solid var(--borda); border-top: 4px solid var(--c); border-radius: 4px; }
+    background: var(--card-2); border: 1px solid var(--borda); border-radius: 8px; }
   .coluna[data-cor="azul"] { --c: var(--pt-azul); --c-dim: var(--pt-azul-dim); }
   .coluna[data-cor="roxo"] { --c: var(--pt-roxo); --c-dim: var(--pt-roxo-dim); }
   .coluna[data-cor="ambar"] { --c: var(--alerta); --c-dim: var(--alerta-dim); }
@@ -104,17 +117,19 @@
   .coluna[data-cor="rosa"] { --c: var(--pt-rosa); --c-dim: var(--pt-rosa-dim); }
   .coluna[data-cor="ardosia"] { --c: var(--pt-ardosia); --c-dim: var(--pt-ardosia-dim); }
   .coluna[data-cor="verde"] { --c: var(--ok); --c-dim: var(--ok-dim); }
-  .coluna-topo { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: calc(8px * var(--e)) calc(10px * var(--e)); background: var(--c-dim); border-bottom: 1px solid var(--borda); }
+  .coluna-topo { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: calc(8px * var(--e)) calc(10px * var(--e)); background: var(--card-2); border-bottom: 1px solid var(--borda); border-radius: 8px 8px 0 0; }
   /* o nome da etapa fica como era (mesma letra, mesmo tamanho, sem caixa alta): em caixa alta ele passa a quebrar no
      meio da palavra nas colunas estreitas com as letras em 150% */
-  .coluna-topo h2 { margin: 0; font-size: calc(clamp(13px, 9cqi, max(27px, 1.4vw)) * var(--e)); line-height: 1.25; overflow-wrap: break-word; min-width: 0; }
-  .contador { flex: 0 0 auto; min-width: 1.9em; padding: 1px .45em; border-radius: 3px; background: var(--c); color: var(--card); font-weight: 700; text-align: center;
+  .coluna-topo h2 { margin: 0; display: inline-flex; align-items: center; gap: 6px; font-size: calc(clamp(13px, 9cqi, max(27px, 1.4vw)) * var(--e)); line-height: 1.25; overflow-wrap: break-word; min-width: 0; }
+  .coluna-topo h2::before { content: ""; width: .5em; height: .5em; border-radius: 50%; background: var(--c); flex: 0 0 auto; }
+  .contador { flex: 0 0 auto; min-width: 1.9em; padding: 1px .45em; border-radius: 5px; background: var(--card); color: var(--apagado); border: 1px solid var(--borda); font-weight: 700; text-align: center;
     font-size: calc(clamp(13px, 8cqi, max(24px, 1.25vw)) * var(--e)); font-variant-numeric: tabular-nums; }
   .lista { flex: 1; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: calc(8px * var(--e)); padding: calc(7px * var(--e)); scrollbar-width: thin; }
   .coluna-vazia { margin: 0; padding: 12px 6px; text-align: center; color: var(--apagado); border: 1px dashed var(--borda-forte); border-radius: 3px;
     font-size: calc(clamp(11px, 6cqi, max(17px, .9vw)) * var(--e)); }
   .carro { position: relative; display: flex; flex-direction: column; gap: 1px; min-width: 0; padding: calc(8px * var(--e)) calc(10px * var(--e)); background: var(--card);
-    border: 1px solid var(--borda); border-left: 4px solid var(--c); border-radius: 3px; }
+    border: 1px solid var(--borda); border-radius: 8px; }
+  .carro:has(.tempo.muito) { border: 1.5px solid var(--st-vermelho); background: color-mix(in srgb, var(--st-vermelho) 6%, var(--card)); }
   /* OS que acabou de chegar: um contorno ambar chapado que some (sem sombra) */
   .carro.novo { animation: brilho 2.4s ease-out 1; }
   @keyframes brilho { 0% { box-shadow: 0 0 0 .3rem var(--ambar); } 100% { box-shadow: 0 0 0 0 transparent; } }
@@ -158,18 +173,18 @@
   .vazio { padding: 1rem; border: 1px dashed var(--borda-forte); border-radius: 3px; color: var(--apagado); text-align: center; }
   /* entregues/finalizadas hoje: fora do quadro, uma faixa discreta no rodape (no maximo 2 linhas; as mais novas primeiro) */
   .finalizadas { flex: 0 0 auto; display: flex; align-items: flex-start; gap: .3rem .7rem; max-height: calc(2 * 1.9em + .5rem); overflow: hidden; padding: .3rem .6rem;
-    border: 1px solid var(--borda); border-left: 4px solid var(--ok); border-radius: 3px; background: var(--card-2); color: var(--apagado); font-size: calc(.75rem * var(--e) / .8); }
+    border: 1px solid color-mix(in srgb, var(--ok) 45%, var(--borda)); border-radius: 3px; background: var(--ok-dim); color: var(--apagado); font-size: calc(.75rem * var(--e) / .8); }
   .finalizadas > strong { flex: 0 0 auto; color: var(--ok); white-space: nowrap; line-height: 1.9em; }
   .finalizadas ul { display: flex; flex-wrap: wrap; gap: .3rem .9rem; margin: 0; padding: 0; list-style: none; min-width: 0; }
   .finalizadas li { white-space: nowrap; line-height: 1.9em; }
   .finalizadas li b { font: 700 1em ui-monospace, "Cascadia Mono", Consolas, monospace; color: var(--texto); letter-spacing: .04em; }
   .finalizadas time { font-variant-numeric: tabular-nums; }
   /* entrada */
-  .entrada { width: min(26rem, calc(100% - 2rem)); margin: 8vh auto 0; padding: 1.4rem; border-radius: 4px; background: var(--card); border: 1px solid var(--borda); }
+  .entrada { width: min(26rem, calc(100% - 2rem)); margin: 8vh auto 0; padding: 1.4rem; border-radius: 8px; background: var(--card); border: 1px solid var(--borda); }
   .entrada h1 { margin: 0 0 .5rem; font: 700 1.9rem/1 var(--titulo); letter-spacing: .01em; text-transform: uppercase; }
   .entrada p { margin: .3rem 0 .8rem; color: var(--apagado); font-size: .9rem; }
   .entrada label { display: block; margin: .7rem 0 0; font-size: .85rem; font-weight: 600; }
-  .entrada input[type=text], .entrada input[type=password] { width: 100%; margin-top: .3rem; padding: .6rem .7rem; border: 1px solid var(--borda-forte); border-radius: 3px; background: var(--card); color: var(--texto); }
+  .entrada input[type=text], .entrada input[type=password] { width: 100%; margin-top: .3rem; padding: .6rem .7rem; border: 1px solid var(--campo-borda); border-radius: 8px; background: var(--card); color: var(--texto); }
   .entrada input:focus-visible { outline: 3px solid var(--cor); outline-offset: 1px; }
   .entrada .check { display: flex; align-items: center; gap: .5rem; font-weight: 500; }
   .entrada .check input { accent-color: var(--cor); }
@@ -191,6 +206,7 @@
 </head>
 <body>
 <header>
+  <svg style="width:1.45rem;height:1.55rem;color:var(--ambar);flex:0 0 auto" viewBox="9 7 47 50" aria-hidden="true"><path fill="currentColor" d="M40 23V20A13 13 0 0 0 27 7H22A13 13 0 0 0 9 20V44A13 13 0 0 0 22 57H27A13 13 0 0 0 40 44V38H44V43.5L56 33L44 22.5V28H22V38H30V44A3 3 0 0 1 27 47H22A3 3 0 0 1 19 44V20A3 3 0 0 1 22 17H27A3 3 0 0 1 30 20V23Z"/></svg>
   <div><h1>Pátio</h1><div class="oficina" id="oficina">Go Tech</div></div>
   <span class="total" id="total" hidden><b id="n-total">0</b> no pátio</span>
   <span class="esp"></span>
@@ -229,6 +245,7 @@
   </div>
 <main id="tela-patio" hidden>
   <div class="avisos" id="avisos"></div>
+  <section class="aviso conferir" id="conferir" aria-label="Conferir situação" aria-live="polite" hidden></section>
   <div class="quadro" id="quadro" role="list" aria-label="Carros no pátio por etapa"></div>
   <footer class="finalizadas" id="finalizadas" hidden aria-label="Entregues ou finalizadas hoje"></footer>
 </main>
@@ -280,7 +297,10 @@
   const entradaDe = o => o.data_entrada || o.aberta_em || '';
   function montarQuadro(d) {
     const todas = Array.isArray(d && d.os) ? d.os.filter(o => o && typeof o === 'object') : [];
-    const andamento = todas.filter(o => NO_PATIO.includes(o.status));
+    // Somente a v4 atualizada compara empresa, numero e placa. As versoes anteriores nao trazem o sinal.
+    const abertas = todas.filter(o => NO_PATIO.includes(o.status));
+    const andamento = abertas.filter(o => o.conferir_situacao !== true);
+    const conferir = abertas.filter(o => o.conferir_situacao === true);
     // funcao nova: 'finalizadas_hoje' a parte; funcao antiga: as finalizadas vinham misturadas em 'os' -> saem do quadro aqui
     const finalizadas = (Array.isArray(d && d.finalizadas_hoje) ? d.finalizadas_hoje.filter(o => o && typeof o === 'object')
       : todas.filter(o => FINALIZADA.includes(o.status))).slice()
@@ -300,9 +320,9 @@
     const nomes = {};
     if (d && d.rotulos && typeof d.rotulos === 'object') for (const e of ETAPAS) if (typeof d.rotulos[e] === 'string' && d.rotulos[e].trim()) nomes[e] = d.rotulos[e].trim().slice(0, 40);
     // a ordem e a do programa; desmarcada no programa some, a nao ser que tenha carro (como o Patio do programa)
-    const colunas = ETAPAS.filter(e => ativas.includes(e) || porColuna.get(e).length)
+    const colunas = ETAPAS.filter(e => ativas.includes(e) || porColuna.get(e).length || conferir.some(o => o.etapa === e))
       .map(e => ({ etapa: e, rotulo: nomes[e] || e, cor: CORES[e] || 'neutro', quantidade: porColuna.get(e).length, os: porColuna.get(e) }));
-    return { colunas, finalizadas, total: andamento.length, configurada: config.length > 0 };
+    return { colunas, finalizadas, conferir, total: andamento.length, configurada: config.length > 0 };
   }
   // tempos como no Patio do programa (gestao.js: tempoPatio, duracaoPatio, textoBancada)
   const tempoPatio = m => m == null ? '' : m < 1 ? 'agora' : m < 60 ? `há ${m} min` : m < 1440 ? `há ${Math.floor(m / 60)} h`
@@ -389,8 +409,9 @@
     $('#filtrar').setAttribute('aria-pressed', String(filtrando()));
     $('#filtrar').textContent = filtrando() ? 'Filtros (ligados)' : 'Filtros';
     if (!q) return;
-    const nomes = [...new Set(q.colunas.flatMap(c => c.os).flatMap(mecanicosDe))].sort((a, b) => a.localeCompare(b, 'pt-BR'));
-    const temSem = q.colunas.some(c => c.os.some(o => !mecanicosDe(o).length));
+    const abertas = q.colunas.flatMap(c => c.os).concat(q.conferir);
+    const nomes = [...new Set(abertas.flatMap(mecanicosDe))].sort((a, b) => a.localeCompare(b, 'pt-BR'));
+    const temSem = abertas.some(o => !mecanicosDe(o).length);
     if (filtroMecanico && filtroMecanico !== SEM_MECANICO && !nomes.includes(filtroMecanico)) nomes.push(filtroMecanico);  // mantem a escolha mesmo sem carro dele agora
     const opcoes = ['<option value="">Todos</option>', ...nomes.map(n => `<option value="${esc(n)}">${esc(n)}</option>`), temSem || filtroMecanico === SEM_MECANICO ? `<option value="${SEM_MECANICO}">Sem mecânico</option>` : ''].join('');
     const sel = $('#filtro-mecanico');
@@ -516,6 +537,7 @@
   }
   function sair() {
     sessao = null; guardar(null);
+    $('#conferir').hidden = true; $('#conferir').textContent = '';
     clearTimeout(st.timer); st.seq = 0; st.dados = null; st.quadro = null; st.vistos.clear(); st.desenhou = false; st.ultimoOk = 0; st.erro = ''; st.envios.clear();
     mostrar(false);
   }
@@ -582,7 +604,11 @@
   // o quadro e redesenhado a cada mudanca da nuvem: com o seletor aberto (celular), espera a pessoa escolher
   function desenharSeLivre() {
     const ativo = document.activeElement;
-    if (ativo && ativo.matches && ativo.matches('select[data-mover]')) { st.adiado = true; return; }
+    if (ativo && ativo.matches && ativo.matches('select[data-mover]')) {
+      // Se a OS acabou de entrar em conferencia, retire o seletor mesmo com foco.
+      const alvo = (st.dados?.os || []).find(o => o && o.ref === ativo.dataset.mover);
+      if (alvo && NO_PATIO.includes(alvo.status) && alvo.conferir_situacao !== true) { st.adiado = true; return; }
+    }
     st.adiado = false; desenhar();
   }
   $('#quadro').addEventListener('focusout', () => { if (st.adiado) setTimeout(desenharSeLivre, 0); });
@@ -625,12 +651,20 @@
     const visiveis = q.colunas.filter(c => !etapasOcultas.includes(c.etapa))
       .map(c => { const os = c.os.filter(passaMecanico); return { ...c, os, quantidade: os.length }; });
     $('#n-total').textContent = filtrando() ? `${visiveis.reduce((n, c) => n + c.quantidade, 0)} de ${q.total}` : q.total;
+    const aviso = $('#conferir');
+    const conferir = q.conferir.filter(o => !etapasOcultas.includes(o.etapa) && passaMecanico(o));
+    aviso.hidden = !q.conferir.length;
+    const contagem = conferir.length === q.conferir.length ? conferir.length : `${conferir.length} de ${q.conferir.length}`;
+    const mensagem = q.conferir.length ? `<strong>Conferir situação · ${contagem}</strong>
+      <ul>${conferir.map(o => `<li><span class="placa">${esc(o.placa || '—')}</span> · OS ${esc(o.numero ?? '?')}</li>`).join('')}</ul>
+      <span>${conferir.length ? 'Há outra OS finalizada com o mesmo número e placa. Confira em “Diferenças entre os PCs” antes da entrega.' : 'Ajuste os filtros para ver as OS em conferência.'}</span>` : '';
+    if (aviso.innerHTML !== mensagem) aviso.innerHTML = mensagem;
     const variosPcs = new Set(q.colunas.flatMap(c => c.os).map(o => o.pc).filter(Boolean)).size > 1;
     const colunas = visiveis.filter(c => vazias === 'mostrar' || c.quantidade);
     $('#quadro').innerHTML = colunas.map(c => `<section class="coluna" role="listitem" data-etapa="${esc(c.etapa)}" data-cor="${esc(c.cor)}" aria-label="${esc(c.rotulo || c.etapa)}: ${c.quantidade} OS">
       <div class="coluna-topo"><h2>${esc(c.rotulo || c.etapa)}</h2><span class="contador" title="${c.quantidade} OS">${c.quantidade}</span></div>
       <div class="lista" role="list">${c.os.map(o => cartao(o, variosPcs)).join('') || '<p class="coluna-vazia">Nenhuma OS</p>'}</div></section>`).join('')
-      || '<div class="vazio">Nenhum carro no pátio agora.</div>';
+      || (q.conferir.length ? '<div class="vazio">Nenhum carro nas etapas exibidas.</div>' : '<div class="vazio">Nenhum carro no pátio agora.</div>');
     const f = $('#finalizadas');
     f.hidden = !q.finalizadas.length;
     f.innerHTML = q.finalizadas.length ? `<strong>Entregues/finalizadas hoje <span id="n-finalizadas">${q.finalizadas.length}</span></strong><ul>${q.finalizadas.map(o => {
