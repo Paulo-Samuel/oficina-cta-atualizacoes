@@ -5,6 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#0c1018">
 <meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; connect-src https://ysoiqefnkjtessyhwzug.supabase.co; script-src 'sha256-BTNTnDyqgHyIAzBFPcylv1Hf1yVjC1iy0ihEuCfQilk='; style-src 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'">
 <title>Go Tech · Entrada</title>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icone-192.png">
@@ -234,6 +236,9 @@
   const MAX_EXTRAS = 10;
   const MAX_VIDEOS = 3;
   const LIMITE_VIDEO = 10 * 1024 * 1024;  // o que o portal da Unidas aceita por arquivo
+  const PRAZO = 30000;                    // chamada sem resposta: desiste e deixa tentar de novo
+  // foto e video: 3 min mais o tempo do tamanho a 16 KB por segundo (video de 10 MB em internet fraca passa de 3 min)
+  const prazoArquivo = b => 180000 + b.size / 16;
   const PLACA_RE = /^[A-Z]{3}[0-9][A-Z0-9][0-9]{2}$/;
   const $ = s => document.querySelector(s);
   const esc = t => String(t ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -254,7 +259,10 @@
   let veiculos = {};                   // placa -> {cliente, km}: placas ja atendidas (o programa manda)
   let clienteAuto = '';                // o cliente que a placa preencheu (a pessoa pode trocar)
   let entradaId = null;                // o mesmo id se a pessoa tentar de novo (as fotos que ja foram nao sobem em dobro)
-  const videos = [];                   // [{blob, nome}] videos da parada (so no Orcamento SAC; sobem como estao)
+  let entradaDe = '';                  // "modo:placa" desse id: outro carro nao reusa o id
+  const videos = [];                   // [{blob, nome, sufixo}] videos da parada (so no Orcamento SAC; sobem como estao)
+  // cada foto ou video escolhido tem o seu nome na nuvem: foto refeita sobe de novo em vez de ficar a antiga
+  const novoSufixo = () => crypto.randomUUID().slice(0, 8);
   let carros = {};                     // placa -> {carro, os_numero}: carros da Unidas no patio (o programa manda)
   let sacNuvem = false;                // o servidor ja tem a lista dos pedidos da oficina (supabase/v27_sac_pela_nuvem.sql)
   const casa = () => (sac && sac.oficina) || 'oficina';  // o nome da oficina nas pecas dela (Unidas | <nome>)
@@ -273,9 +281,17 @@
 
   // ---------- Supabase (REST puro: sem biblioteca) ----------
   async function chamar(metodo, caminho, corpo, extra = {}) {
-    const r = await fetch(SUPABASE + caminho, { method: metodo, headers: { apikey: CHAVE, 'Content-Type': 'application/json', ...extra },
-      body: corpo === undefined ? undefined : (corpo instanceof Blob ? corpo : JSON.stringify(corpo)) });
-    const texto = await r.text();
+    const corte = new AbortController();
+    const relogio = setTimeout(() => corte.abort(), corpo instanceof Blob ? prazoArquivo(corpo) : PRAZO);
+    let r, texto;
+    try {
+      r = await fetch(SUPABASE + caminho, { method: metodo, headers: { apikey: CHAVE, 'Content-Type': 'application/json', ...extra },
+        body: corpo === undefined ? undefined : (corpo instanceof Blob ? corpo : JSON.stringify(corpo)), signal: corte.signal });
+      texto = await r.text();
+    } catch (e) {
+      if (corte.signal.aborted) throw new Error('A internet demorou demais.');
+      throw e;
+    } finally { clearTimeout(relogio); }
     let dados = null;
     try { dados = texto ? JSON.parse(texto) : null; } catch (e) { dados = { message: texto }; }
     if (!r.ok) { const erro = new Error(traduzir(dados, r.status)); erro.status = r.status; throw erro; }
@@ -379,7 +395,9 @@
   async function colocar(div, arquivo) {
     const tipo = div.dataset.tipo;
     try {
-      fotos[tipo] = await reduzir(arquivo);
+      const foto = await reduzir(arquivo);
+      foto.sufixo = novoSufixo();
+      fotos[tipo] = foto;
       div.classList.add('tem');
       let img = div.querySelector('img');
       if (!img) { img = document.createElement('img'); div.prepend(img); }
@@ -413,7 +431,7 @@
       if (!/^video\//.test(arquivo.type || 'video/')) { recusados.push(`${arquivo.name} não é vídeo`); continue; }
       if (arquivo.size > LIMITE_VIDEO) { recusados.push(`${arquivo.name} passa de 10 MB (o portal não aceita): grave um vídeo mais curto`); continue; }
       if (videos.length >= MAX_VIDEOS) { recusados.push(`o limite é ${MAX_VIDEOS} vídeos por pedido`); break; }
-      videos.push({ blob: arquivo, nome: arquivo.name || `vídeo ${videos.length + 1}` });
+      videos.push({ blob: arquivo, nome: arquivo.name || `vídeo ${videos.length + 1}`, sufixo: novoSufixo() });
     }
     ev.target.value = '';
     mostrarVideos();
@@ -501,7 +519,7 @@
           <label${o.origem === 'cta' ? '' : ' hidden'}>R$<input inputmode="decimal" data-reajuste placeholder="valor" value="${o.reajuste ? esc(String(o.reajuste).replace('.', ',')) : ''}" aria-label="Reajustar para (reais)"></label></div>`;
       } else if (i.material === false) origem = '<div class="origem"><span class="servico">mão de obra</span></div>';
       return `<div class="sac-item" data-nome="${esc(i.nome)}"><label><input type="checkbox" id="sac-${n}"><span>${esc(i.rotulo || i.nome)}</span></label>
-        <div class="qtd"><button type="button" data-mais="-1" aria-label="Menos">−</button><b>${sacQtd[i.nome]}</b><button type="button" data-mais="1" aria-label="Mais">+</button></div>${origem}</div>`;
+        <div class="qtd"><button type="button" data-mais="-1" aria-label="Menos">−</button><b>${esc(sacQtd[i.nome])}</b><button type="button" data-mais="1" aria-label="Mais">+</button></div>${origem}</div>`;
     }).join('');
   }
   const lerReais = t => { const s = String(t || '').replace(/[^\d,.]/g, ''); const n = Number(s.includes(',') ? s.replace(/\./g, '').replace(',', '.') : s); return n > 0 ? Math.round(n * 100) / 100 : null; };
@@ -573,6 +591,25 @@
     definirModo(modo);
   }
 
+  // ---------- reenvio: o registro pode ter sido gravado e so a resposta se perdeu ----------
+  const lerGravada = async (id, colunas) =>
+    ((await chamar('GET', `/rest/v1/entradas_veiculo?id=eq.${id}&select=${colunas}`, undefined, await comToken())) || [])[0] || null;
+  const caminhosDe = lista => (lista || []).map(f => f.caminho).sort().join('|');
+  const itensDe = s => JSON.stringify(((s || {}).itens || []).map(i => [i.nome, i.quantidade, i.origem || null, i.reajuste || null]));
+  // compara o que a pessoa escolheu (a hora do SAC e o cliente que a placa preenche mudam sozinhos)
+  function mudou(gravada, corpo) {
+    const campos = corpo.tipo === 'orcamento' ? ['placa', 'empresa'] : ['placa', 'km', 'cliente', 'reclamacao', 'empresa'];
+    return campos.some(c => (gravada[c] ?? null) !== (corpo[c] ?? null)) || caminhosDe(gravada.fotos) !== caminhosDe(corpo.fotos)
+      || (!!corpo.sac && itensDe(gravada.sac) !== itensDe(corpo.sac));
+  }
+  const resumoGravada = g => `${g.placa}${g.km != null ? ` · km ${Number(g.km).toLocaleString('pt-BR')}` : ''}`
+    + ` · ${(g.fotos || []).length} ${(g.fotos || []).some(f => /\/video[^/]*$/.test(f.caminho)) ? 'foto(s) ou vídeo(s)' : 'foto(s)'}`
+    + (g.sac ? ` · ${(g.sac.itens || []).map(i => nomeItem(i.nome) + (i.quantidade > 1 ? ` (${i.quantidade})` : '')).join(', ')}` : '');
+  // mesma placa em outra parte (OS e depois SAC) e um pedido a mais do mesmo carro; placa diferente pode ser erro de digitacao
+  const perguntaOutro = (antes, placa) => `${antes.tipo === 'orcamento' ? 'O orçamento SAC' : 'A entrada'} de ${resumoGravada(antes)} já tinha chegado. `
+    + (antes.placa === placa ? `Mandar também ${modo === 'os' ? 'a abertura da OS' : 'o orçamento SAC'} deste carro?`
+      : `Mandar ${placa} como outro carro?\n\nSe era o mesmo carro, toque em Cancelar e avise o escritório. Se é outro, confira se as fotos são dele.`);
+
   // ---------- enviar: fotos na pasta da oficina, depois o registro ----------
   $('#tela-entrada').addEventListener('submit', async ev => {
     ev.preventDefault();
@@ -610,13 +647,24 @@
     botao.disabled = true;
     const barra = $('#barra');
     barra.hidden = false;
-    entradaId = entradaId || crypto.randomUUID();
     try {
+      const destino = `${modo}:${placa}`;
+      if (entradaId && entradaDe !== destino) {  // mudou a placa (ou a parte) depois de um envio que falhou
+        aviso(msg, 'Conferindo o envio anterior…');
+        const antes = await lerGravada(entradaId, entradaDe.startsWith('os:') ? 'placa,km,fotos' : 'placa,km,fotos,tipo,sac');
+        if (antes && !confirm(perguntaOutro(antes, placa))) {
+          aviso(msg, `Já tinha chegado: ${resumoGravada(antes)}. Nada novo foi enviado.`, 'erro');
+          return;
+        }
+        entradaId = null;
+      }
+      entradaId = entradaId || crypto.randomUUID();
+      entradaDe = destino;
       const enviadas = [];
       for (const [i, [tipo, blob]] of lista.entries()) {
         aviso(msg, `Enviando foto ${i + 1} de ${lista.length}…`);
         barra.firstElementChild.style.width = `${Math.round(i / (lista.length + 1) * 100)}%`;
-        const caminho = `${aparelho.oficina_id}/${entradaId}/${tipo}.jpg`;
+        const caminho = `${aparelho.oficina_id}/${entradaId}/${tipo}-${blob.sufixo}.jpg`;
         try {
           await chamar('POST', `/storage/v1/object/entradas/${caminho}`, blob, { ...(await comToken()), 'Content-Type': 'image/jpeg' });
         } catch (e) { if (e.status !== 409 && !/exist/i.test(e.message)) throw e; }  // ja tinha subido numa tentativa anterior
@@ -625,7 +673,7 @@
       if (modo === 'orcamento') {
         for (const [i, v] of videos.entries()) {
           aviso(msg, `Enviando vídeo ${i + 1} de ${videos.length}…`);
-          const caminho = `${aparelho.oficina_id}/${entradaId}/video${i + 1}.${extensaoVideo(v.blob)}`;
+          const caminho = `${aparelho.oficina_id}/${entradaId}/video${i + 1}-${v.sufixo}.${extensaoVideo(v.blob)}`;
           try {
             await chamar('POST', `/storage/v1/object/entradas/${caminho}`, v.blob, { ...(await comToken()), 'Content-Type': v.blob.type || 'video/mp4' });
           } catch (e) {
@@ -648,7 +696,17 @@
       }
       try {
         await chamar('POST', '/rest/v1/entradas_veiculo', corpo, { ...(await comToken()), Prefer: 'return=minimal' });
-      } catch (e) { if (e.status !== 409) throw e; }  // ja gravado numa tentativa anterior
+      } catch (e) {
+        if (e.status !== 409) throw e;
+        // ja gravado numa tentativa anterior: so e sucesso se o que esta la for o que esta na tela
+        const gravada = await lerGravada(entradaId, modo === 'os' ? 'placa,km,cliente,reclamacao,empresa,fotos' : 'placa,km,empresa,fotos,sac');
+        if (!gravada) { aviso(msg, 'Este envio já tinha chegado, mas não consegui conferir o que foi gravado. Avise o escritório.', 'erro'); return; }
+        if (mudou(gravada, corpo)) {
+          aviso(msg, `Já tinha chegado: ${resumoGravada(gravada)}. O que você mudou depois não foi enviado. Avise o escritório para corrigir.`, 'erro');
+          carregarEnvios();
+          return;
+        }
+      }
       barra.firstElementChild.style.width = '100%';
       $('#enviada-titulo').textContent = modo === 'os' ? 'Entrada enviada' : 'Orçamento enviado';
       $('#enviada-texto').textContent = modo === 'os'
@@ -707,7 +765,7 @@
         else if (orcamento || (e.sac_situacao && !e.os_numero)) {
           const [classe, texto] = SAC_SITUACOES[e.sac_situacao] || ['espera', 'aguardando o programa'];
           sit = `<span class="situacao ${classe}">${texto}${e.sac_situacao === 'erro' && e.sac_mensagem ? `: ${esc(e.sac_mensagem)}` : ''}</span>`;
-        } else sit = e.importada_em ? `<span class="situacao ok">OS ${e.os_numero} criada</span>` : '<span class="situacao espera">aguardando o programa</span>';
+        } else sit = e.importada_em ? `<span class="situacao ok">OS ${esc(e.os_numero)} criada</span>` : '<span class="situacao espera">aguardando o programa</span>';
         return `<li><span><b>${esc(e.placa)}</b><span class="tipo">${orcamento ? 'Orçamento' : 'OS'}</span><br><span class="apagado">${quando}</span></span>${sit}</li>`;
       }).join('');
     } catch (e) { /* sem internet */ }
@@ -739,11 +797,11 @@
       $('#sac-pedidos').innerHTML = lista.length ? lista.map((p, n) => {
         const [classe, texto] = SITUACOES_PEDIDO[p.situacao] || ['espera', p.situacao];
         const quando = new Date(p.atualizado_em).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' });
-        const itens = (p.itens || []).map(i => `${esc(i.rotulo || i.nome)}${i.quantidade > 1 ? ` ×${i.quantidade}` : ''}${textoOrigem(i)}`).join(', ');
+        const itens = (p.itens || []).map(i => `${esc(i.rotulo || i.nome)}${i.quantidade > 1 ? ` ×${i.quantidade}` : ''}${esc(textoOrigem(i))}`).join(', ');
         const minis = (p.midias || []).map((m, k) => `<img alt="" data-mini="${esc(m.caminho)}" id="mini-${n}-${k}">`).join('');
         const resto = (p.total_midias || 0) - (p.midias || []).length;
         return `<li><div class="topo"><span><b>${esc(p.placa)}</b><span class="tipo">${p.origem === 'pc' ? 'PC' : esc(p.aparelho || 'celular')}</span><br><span class="apagado">${quando}</span></span>`
-          + `<span class="situacao ${classe}">${texto}</span></div>`
+          + `<span class="situacao ${classe}">${esc(texto)}</span></div>`
           + (minis || resto > 0 ? `<div class="minis">${minis}${resto > 0 ? `<span>+${resto}</span>` : ''}</div>` : '')
           + `<p class="itens">${itens || '—'}</p>`
           + (p.total != null ? `<p class="total">Total do orçamento: ${reaisBr(p.total)}</p>` : '')
